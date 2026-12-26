@@ -76,9 +76,26 @@ public static class CsvService
 
 public static class CsvWriter
 {
+    /// <summary>Neutralizes spreadsheet formula injection (=, +, -, @, tab, CR) unless the cell is a plain numeric value.</summary>
+    public static string SanitizeFormula(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return s;
+        var trimmedStart = s.TrimStart(' ');
+        if (trimmedStart.Length == 0) return s;
+        char first = trimmedStart[0];
+        if (first is '=' or '+' or '-' or '@' or '\t' or '\r')
+        {
+            // Plain negative/positive numbers (e.g. -123.45) are numeric literals, not Excel formulas.
+            if ((first == '-' || first == '+') && decimal.TryParse(s.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+                return s;
+            return "'" + s;
+        }
+        return s;
+    }
+
     public static string Field(string? s)
     {
-        s ??= "";
+        s = SanitizeFormula(s ?? "");
         return s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
     }
 

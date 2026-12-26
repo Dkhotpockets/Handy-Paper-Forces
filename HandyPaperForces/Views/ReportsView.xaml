@@ -12,11 +12,13 @@
                 <TextBlock Text="Year" VerticalAlignment="Center" Margin="0,0,6,8"/>
                 <ComboBox x:Name="YearBox" Width="90" SelectionChanged="Year_Changed"/>
                 <Button Content="Print / PDF" Click="Pdf_Click" Margin="8,0,8,8"/>
+                <Button Content="Export QuickBooks (.IIF)" Click="QuickBooks_Click" Margin="0,0,8,8"
+                        ToolTip="Export the year's invoices, payments, expenses, and finalized payroll for QuickBooks Desktop"/>
                 <Button Content="Export CSV" Style="{StaticResource AccentButton}" Click="Csv_Click" Margin="0,0,0,8"/>
             </WrapPanel>
             <StackPanel>
-                <TextBlock Text="Reports" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}"/>
-                <TextBlock Text="Pick a report to view it here, or export it as a CSV file that opens in Excel." Foreground="{StaticResource MutedBrush}"/>
+                <TextBlock Text="Reports" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}"/>
+                <TextBlock Text="Pick a report to view it here, or export it as a CSV file that opens in Excel." Foreground="{DynamicResource MutedBrush}"/>
             </StackPanel>
         </DockPanel>
         <ListBox Grid.Row="1" x:Name="ReportList" SelectionChanged="Report_Changed" BorderThickness="0" Background="Transparent"
@@ -30,13 +32,17 @@
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">
                                 <Border x:Name="Bd" Width="230" Margin="0,0,10,10" Padding="12" CornerRadius="8" BorderThickness="1"
-                                        Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" Cursor="Hand">
+                                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" Cursor="Hand">
                                     <ContentPresenter/>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BrandBrush}"/>
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrandBrush}"/>
                                         <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
+                                        <Setter TargetName="Bd" Property="Padding" Value="11"/>
+                                    </Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipBrush}"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -48,12 +54,12 @@
                 <DataTemplate>
                     <StackPanel>
                         <TextBlock Text="{Binding Title}" FontWeight="Bold"/>
-                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Height="44"/>
+                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource MutedBrush}" Height="44"/>
                     </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                 <TextBlock x:Name="ReportTitle" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>

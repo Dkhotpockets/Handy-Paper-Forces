@@ -9,11 +9,11 @@
                     <ComboBox x:Name="YearBox" Width="90" SelectionChanged="Year_Changed"/>
                     <Button Content="Print / PDF" Click="Print_Click" Margin="10,0,0,8"/>
                 </StackPanel>
-                <TextBlock Text="Job Profit" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}"/>
+                <TextBlock Text="Job Profit" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}"/>
             </DockPanel>
-            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"
                        Text="Jobs invoiced in the year. Billed = invoice subtotal (before tax). Expenses and labor assigned to an invoice (or to the work order it bills) count in full. Costs charged to a project but not to a specific invoice are shared across that project's invoices by invoice size. Labor is hours x job labor rate."/>
-            <Border x:Name="OrphanNote" Background="{StaticResource ChipBrush}" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
+            <Border x:Name="OrphanNote" Background="{DynamicResource ChipBrush}" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
                 <TextBlock x:Name="OrphanText" TextWrapping="Wrap"/>
             </Border>
 

@@ -54,7 +54,7 @@ public class VendorEditViewModel : ViewModelBase
         _address = vendor.Address;
         _notes = vendor.Notes;
         _is1099Subcontractor = vendor.Is1099Subcontractor;
-        _taxId = vendor.TaxId;
+        _taxId = Services.PiiProtection.Unprotect(vendor.TaxId);
         _code = vendor.Code;
         _terms = vendor.Terms;
         _leadDays = vendor.LeadDays;
@@ -67,7 +67,7 @@ public class VendorEditViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(Name)) return "Vendor name is required.";
         using var db = new AppDbContext();
-        var n = Name.Trim().ToLower();
+        var n = Name.Trim().ToLowerInvariant();
         return db.Vendors.Any(v => v.Id != _id && v.Name.ToLower() == n) ? "A vendor with that name already exists." : null;
     }
 
@@ -85,7 +85,7 @@ public class VendorEditViewModel : ViewModelBase
         entity.Address = Address.Trim();
         entity.Notes = Notes.Trim();
         entity.Is1099Subcontractor = Is1099Subcontractor;
-        entity.TaxId = TaxId.Trim();
+        entity.TaxId = Services.PiiProtection.Protect(TaxId.Trim());
         entity.Code = Code.Trim();
         entity.Terms = Terms.Trim();
         entity.LeadDays = LeadDays;
@@ -93,7 +93,7 @@ public class VendorEditViewModel : ViewModelBase
         entity.Approved = Approved;
 
         if (_id == 0) db.Vendors.Add(entity);
-        db.SaveChanges(); VersionSaved(entity);
+        db.SaveChanges();
         VersionSaved(entity);
         return true;
     }

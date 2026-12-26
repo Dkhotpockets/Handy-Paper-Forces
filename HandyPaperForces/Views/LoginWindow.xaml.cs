@@ -62,28 +62,39 @@ public partial class LoginWindow : Window
 
     private void Action_Click(object sender, RoutedEventArgs e)
     {
+        var pw = PasswordBox.Password;
+        var confirm = ConfirmPasswordBox.Password;
         User? user = _vm.IsFirstRun
-            ? _vm.CreateFirstAdmin(PasswordBox.Password, ConfirmPasswordBox.Password)
-            : _vm.TryLogin(PasswordBox.Password);
+            ? _vm.CreateFirstAdmin(pw, confirm)
+            : _vm.TryLogin(pw);
 
-        if (user == null) return;
+        if (user == null)
+        {
+            PasswordBox.Clear();
+            ConfirmPasswordBox.Clear();
+            return;
+        }
 
         // Older accounts may still have a short password from before the 8-character rule.
         if (!_vm.IsFirstRun && _vm.MustChangePassword)
         {
-            var change = new ChangePasswordWindow(user, PasswordBox.Password) { Owner = this };
+            var change = new ChangePasswordWindow(user, pw) { Owner = this };
             if (change.ShowDialog() != true)
             {
                 PasswordBox.Clear();
+                ConfirmPasswordBox.Clear();
                 _vm.ErrorText = "Set a new password to sign in.";
                 return;
             }
         }
 
+        PasswordBox.Clear();
+        ConfirmPasswordBox.Clear();
+
         if (RememberMeBox.IsChecked == true)
-            AppConfig.SetRememberedUserId(user.Id);
+            LoginViewModel.CreateRememberedSession(user.Id);
         else
-            AppConfig.ClearRememberedUser();
+            LoginViewModel.RevokeCurrentRememberedSession();
 
         LoggedInUser = user;
         DialogResult = true;

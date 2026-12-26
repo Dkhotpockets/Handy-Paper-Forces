@@ -70,6 +70,7 @@ public static class Paper
                     var contact = string.Join(" · ", new[] { co.Phone, co.Email }.Where(s => !string.IsNullOrWhiteSpace(s)));
                     if (contact.Length > 0) c.Item().Text(contact).FontSize(Small);
                     if (!string.IsNullOrWhiteSpace(co.Website)) c.Item().Text(co.Website).FontSize(Small);
+                    if (!string.IsNullOrWhiteSpace(co.ShopHours)) c.Item().Text($"Shop hours: {co.ShopHours}").FontSize(Small).FontColor(Muted);
                 });
                 row.AutoItem().PaddingLeft(20).Column(c =>
                 {

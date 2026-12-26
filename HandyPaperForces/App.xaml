@@ -5,10 +5,10 @@
              xmlns:prim="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
-        <!-- Palette matched to the original Electron/React app: navy ink/brand, orange accent,
-             light paper background, white surfaces, soft borders. -->
-        <SolidColorBrush x:Key="AccentBrush" Color="#FF5910"/>
-        <SolidColorBrush x:Key="AccentHoverBrush" Color="#E04E0E"/>
+        <!-- Palette matched to Mettle Shop Manager brand: navy ink/brand, WCAG-AA orange accent,
+             light paper background, white surfaces, soft borders (swapped live by ThemeService). -->
+        <SolidColorBrush x:Key="AccentBrush" Color="#D44500"/>
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#B83B00"/>
         <SolidColorBrush x:Key="DarkBrush" Color="#0F2A5E"/>
         <SolidColorBrush x:Key="BrandBrush" Color="#0038A8"/>
         <!-- Program icon (Mettle Shop Manager "M" shop drawing) -->
@@ -16,6 +16,7 @@
 
         <SolidColorBrush x:Key="BgBrush" Color="#F1F4F6"/>
         <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="AltRowBrush" Color="#F8FAFC"/>
         <SolidColorBrush x:Key="LineBrush" Color="#DFE7EC"/>
         <SolidColorBrush x:Key="Line2Brush" Color="#CBD7DE"/>
         <SolidColorBrush x:Key="MutedBrush" Color="#5F7485"/>
@@ -23,6 +24,8 @@
         <SolidColorBrush x:Key="DangerBrush" Color="#B4232D"/>
         <!-- Red for warning TEXT on the page (dark mode swaps in a lighter red so it reads on the dark background). -->
         <SolidColorBrush x:Key="DangerTextBrush" Color="#B4232D"/>
+        <SolidColorBrush x:Key="WarningBgBrush" Color="#FFF3E6"/>
+        <SolidColorBrush x:Key="WarningTextBrush" Color="#7A3A00"/>
         <!-- The dashboard banner: deep navy in both themes, always with light text on it. -->
         <SolidColorBrush x:Key="HeroBrush" Color="#0F2A5E"/>
 
@@ -50,6 +53,10 @@
                 </Trigger>
                 <Trigger Property="IsPressed" Value="True">
                     <Setter TargetName="Bd" Property="Opacity" Value="0.7"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrandBrush}"/>
+                    <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
                 </Trigger>
                 <!-- Disabled: a flat grey chip with muted text (fading the button's own colors left
                      white-on-faded-red text that was hard to read, mostly in dark mode). -->
@@ -97,12 +104,42 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
 
-        <!-- Primary action button (Save, + New ..., Generate/Finalize): matches the old
-             app's ".orange" call-to-action style. -->
+        <!-- Shared card container (used by Dashboard, Team hub MySupervisorCard, Financial, Settings, Details) -->
+        <Style x:Key="CardBorder" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="18"/>
+            <Setter Property="Margin" Value="0,0,14,14"/>
+        </Style>
+        <Style x:Key="CardNumber" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="26"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource DarkBrush}"/>
+        </Style>
+        <Style x:Key="CardLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+        </Style>
+
+        <!-- Primary action button (Save, + New ..., Generate/Finalize) -->
         <Style x:Key="AccentButton" TargetType="Button">
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
-            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template" Value="{StaticResource FlatButtonTemplate}"/>
+        </Style>
+
+        <!-- Destructive action button (Delete, Remove) -->
+        <Style x:Key="DangerButton" TargetType="Button">
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -139,15 +176,76 @@
             <Setter Property="CaretBrush" Value="{DynamicResource DarkBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Line2Brush}"/>
         </Style>
-        <!-- The stock (non-editable) ComboBox always draws a light-grey box regardless of
-             Background, so its own text stays dark navy in both themes; the drop-down items
-             use the theme's surface/ink so the list is readable in light and dark. -->
+        <!-- Theme-aware ComboBox: renders cleanly in both Light and Dark mode (replaces stock light-grey Aero2 chrome). -->
         <Style TargetType="ComboBox">
             <Setter Property="Padding" Value="8,6"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Line2Brush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
-            <Setter Property="Foreground" Value="#0F2A5E"/>
+            <Setter Property="Foreground" Value="{DynamicResource DarkBrush}"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Border" Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                BorderThickness="{Binding BorderThickness, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                CornerRadius="4">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="22"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      Data="M 0 0 L 4 4 L 8 0 Z"
+                                                      Fill="{DynamicResource MutedBrush}"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource BrandBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                              Margin="8,3,26,3" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            <TextBox x:Name="PART_EditableTextBox" Visibility="Hidden" IsReadOnly="{TemplateBinding IsReadOnly}"
+                                     Background="Transparent" BorderThickness="0" Margin="6,2,24,2" Padding="0"
+                                     VerticalAlignment="Center" Foreground="{DynamicResource DarkBrush}" CaretBrush="{DynamicResource DarkBrush}"/>
+                            <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                <Border x:Name="DropDownBorder" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource Line2Brush}"
+                                        BorderThickness="1" CornerRadius="4">
+                                    <ScrollViewer Margin="2" SnapsToDevicePixels="True">
+                                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEditable" Value="True">
+                                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.6"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style TargetType="ComboBoxItem">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
@@ -186,6 +284,9 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipBrush}"/>
                             </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipBrush}"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -206,7 +307,7 @@
         <Style TargetType="DataGrid">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
             <Setter Property="RowBackground" Value="{DynamicResource SurfaceBrush}"/>
-            <Setter Property="AlternatingRowBackground" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="AlternatingRowBackground" Value="{DynamicResource AltRowBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource LineBrush}"/>

@@ -57,8 +57,9 @@ public partial class DocumentsFolderView : UserControl
         bool force = q.Length > 0;
         Tree.Items.Clear();
 
-        foreach (var (type, label) in new[] { (DocType.Invoice, "Invoices"), (DocType.Estimate, "Estimates") })
+        foreach (var (type, label, key) in new[] { (DocType.Invoice, "Invoices", "invoices"), (DocType.Estimate, "Estimates", "estimates") })
         {
+            if (!PageAccess.CanOpen(key)) continue;
             var items = _docs.Where(d => d.Type == type).Select(d => (d, leaf: DocLeaf(d))).Where(x => !force || x.leaf.Search.Contains(q)).ToList();
             var groups = items.GroupBy(x => Cust(x.d), StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key).ToList();
             var owed = type == DocType.Invoice ? items.Sum(x => x.d.Balance) : 0;
@@ -76,46 +77,52 @@ public partial class DocumentsFolderView : UserControl
         }
 
         // Projects: client folder → project folder → every linked form.
-        var projItems = new List<(Project p, List<Leaf> forms)>();
-        foreach (var p in _projects)
+        if (PageAccess.CanOpen("projects"))
         {
-            var forms = FormsOf(p);
-            var projText = $"{p.Name} {p.Number} {p.Status} {p.Client?.Name}".ToLowerInvariant();
-            if (force && !projText.Contains(q) && !forms.Any(f => f.Search.Contains(q))) continue;
-            projItems.Add((p, forms));
-        }
-        var pGroups = projItems.GroupBy(x => x.p.Client?.Name is { Length: > 0 } n ? n : "(No client)").OrderBy(g => g.Key).ToList();
-        var ptop = Folder($"Projects  ·  {pGroups.Count} client{(pGroups.Count == 1 ? "" : "s")} · {projItems.Count} project{(projItems.Count == 1 ? "" : "s")} · {projItems.Sum(x => x.forms.Count)} forms", force);
-        foreach (var g in pGroups)
-        {
-            var cf = Folder($"{g.Key}  ·  {g.Count()}", force);
-            foreach (var (p, forms) in g.OrderBy(x => x.p.Name))
+            var projItems = new List<(Project p, List<Leaf> forms)>();
+            foreach (var p in _projects)
             {
-                var pf = Folder($"{p.Name}  ·  PRJ:{p.Number} · {p.Status} · {forms.Count} form{(forms.Count == 1 ? "" : "s")}", force);
-                pf.Items.Add(LeafItem(new Leaf($"Project  ·  {p.Name}  ·  start {p.StartDate:MM/dd/yyyy}", "", () => { new ProjectEditWindow(p.Id) { Owner = Owner }.ShowDialog(); Reload(); })));
-                foreach (var f in forms) pf.Items.Add(LeafItem(f));
-                if (forms.Count == 0) pf.Items.Add(Empty("No forms are linked to this project yet. Pick this project on an invoice, estimate, work order, PO, RFQ or RFI."));
-                cf.Items.Add(pf);
+                var forms = FormsOf(p);
+                var projText = $"{p.Name} {p.Number} {p.Status} {p.Client?.Name}".ToLowerInvariant();
+                if (force && !projText.Contains(q) && !forms.Any(f => f.Search.Contains(q))) continue;
+                projItems.Add((p, forms));
             }
-            ptop.Items.Add(cf);
+            var pGroups = projItems.GroupBy(x => x.p.Client?.Name is { Length: > 0 } n ? n : "(No client)").OrderBy(g => g.Key).ToList();
+            var ptop = Folder($"Projects  ·  {pGroups.Count} client{(pGroups.Count == 1 ? "" : "s")} · {projItems.Count} project{(projItems.Count == 1 ? "" : "s")} · {projItems.Sum(x => x.forms.Count)} forms", force);
+            foreach (var g in pGroups)
+            {
+                var cf = Folder($"{g.Key}  ·  {g.Count()}", force);
+                foreach (var (p, forms) in g.OrderBy(x => x.p.Name))
+                {
+                    var pf = Folder($"{p.Name}  ·  PRJ:{p.Number} · {p.Status} · {forms.Count} form{(forms.Count == 1 ? "" : "s")}", force);
+                    pf.Items.Add(LeafItem(new Leaf($"Project  ·  {p.Name}  ·  start {p.StartDate:MM/dd/yyyy}", "", () => { if (!PageAccess.Require("projects")) return; new ProjectEditWindow(p.Id) { Owner = Owner }.ShowDialog(); Reload(); })));
+                    foreach (var f in forms) pf.Items.Add(LeafItem(f));
+                    if (forms.Count == 0) pf.Items.Add(Empty("No forms are linked to this project yet. Pick this project on an invoice, estimate, work order, PO, RFQ or RFI."));
+                    cf.Items.Add(pf);
+                }
+                ptop.Items.Add(cf);
+            }
+            if (pGroups.Count == 0) ptop.Items.Add(Empty(force ? "No matches." : "No projects yet."));
+            Tree.Items.Add(ptop);
         }
-        if (pGroups.Count == 0) ptop.Items.Add(Empty(force ? "No matches." : "No projects yet."));
-        Tree.Items.Add(ptop);
 
         // Work orders by client.
-        var wl = _wos.Select(w => (w, leaf: WoLeaf(w))).Where(x => !force || x.leaf.Search.Contains(q)).ToList();
-        var wGroups = wl.GroupBy(x => Cust(x.w)).OrderBy(g => g.Key).ToList();
-        var wtop = Folder($"Work Orders  ·  {wGroups.Count} folder{(wGroups.Count == 1 ? "" : "s")} · {wl.Count} item{(wl.Count == 1 ? "" : "s")}", force);
-        foreach (var g in wGroups)
+        var wl = PageAccess.CanOpen("workorders") ? _wos.Select(w => (w, leaf: WoLeaf(w))).Where(x => !force || x.leaf.Search.Contains(q)).ToList() : new();
+        if (PageAccess.CanOpen("workorders"))
         {
-            var f = Folder($"{g.Key}  ·  {g.Count()}", force);
-            foreach (var x in g.OrderByDescending(x => x.w.Number)) f.Items.Add(LeafItem(x.leaf));
-            wtop.Items.Add(f);
+            var wGroups = wl.GroupBy(x => Cust(x.w)).OrderBy(g => g.Key).ToList();
+            var wtop = Folder($"Work Orders  ·  {wGroups.Count} folder{(wGroups.Count == 1 ? "" : "s")} · {wl.Count} item{(wl.Count == 1 ? "" : "s")}", force);
+            foreach (var g in wGroups)
+            {
+                var f = Folder($"{g.Key}  ·  {g.Count()}", force);
+                foreach (var x in g.OrderByDescending(x => x.w.Number)) f.Items.Add(LeafItem(x.leaf));
+                wtop.Items.Add(f);
+            }
+            if (wGroups.Count == 0) wtop.Items.Add(Empty(force ? "No matches." : "No work orders yet."));
+            Tree.Items.Add(wtop);
         }
-        if (wGroups.Count == 0) wtop.Items.Add(Empty(force ? "No matches." : "No work orders yet."));
-        Tree.Items.Add(wtop);
 
-        Hint.Text = force ? $"{_docs.Count(d => DocLeaf(d).Search.Contains(q)) + wl.Count} matching item(s)" : "";
+        Hint.Text = force ? $"{_docs.Count(d => PageAccess.CanOpen(d.Type == DocType.Invoice ? "invoices" : "estimates") && DocLeaf(d).Search.Contains(q)) + wl.Count} matching item(s)" : "";
     }
 
     private Leaf DocLeaf(Document d)
@@ -135,25 +142,31 @@ public partial class DocumentsFolderView : UserControl
     private List<Leaf> FormsOf(Project p)
     {
         var list = new List<(DateTime date, Leaf leaf)>();
-        foreach (var d in _docs.Where(d => d.ProjectId == p.Id)) list.Add((d.Date, DocLeaf(d)));
-        foreach (var w in _wos.Where(w => w.ProjectId == p.Id)) list.Add((w.ScheduledDate ?? w.Date, WoLeaf(w)));
-        foreach (var o in _pos.Where(o => o.ProjectId == p.Id))
-            list.Add((o.Date, new Leaf($"Purchase Order PO:{o.Number}  ·  {o.Date:MM/dd/yyyy}  ·  {o.Status}  ·  {o.Vendor?.Name}  ·  {o.Total:C}",
-                $"{o.Number} purchase order {o.Vendor?.Name}".ToLowerInvariant(),
-                () => { new PurchaseOrderEditWindow(o.Id) { Owner = Owner }.ShowDialog(); Reload(); })));
-        foreach (var r in _rfqs.Where(r => r.ProjectId == p.Id))
-            list.Add((r.Date, new Leaf($"RFQ:{r.Number}  ·  {r.Date:MM/dd/yyyy}  ·  {r.Status}  ·  {r.Subject}", $"{r.Number} rfq {r.Subject}".ToLowerInvariant(),
-                () => { new RfqEditWindow(r.Id) { Owner = Owner }.ShowDialog(); Reload(); })));
-        foreach (var r in _rfis.Where(r => r.ProjectId == p.Id))
-            list.Add((r.Date, new Leaf($"RFI:{r.Number}  ·  {r.Date:MM/dd/yyyy}  ·  {r.Status}  ·  {r.Subject}" + (r.CostImpact != 0 ? $"  ·  {r.CostImpact:C}" : ""),
-                $"{r.Number} rfi {r.Subject}".ToLowerInvariant(),
-                () =>
-                {
-                    using var db = new AppDbContext();
-                    var fresh = db.Rfis.Include(x => x.Project).FirstOrDefault(x => x.Id == r.Id);
-                    if (fresh != null) new RfiEditWindow(fresh) { Owner = Owner }.ShowDialog();
-                    Reload();
-                })));
+        foreach (var d in _docs.Where(d => d.ProjectId == p.Id && PageAccess.CanOpen(d.Type == DocType.Invoice ? "invoices" : "estimates")))
+            list.Add((d.Date, DocLeaf(d)));
+        if (PageAccess.CanOpen("workorders"))
+            foreach (var w in _wos.Where(w => w.ProjectId == p.Id)) list.Add((w.ScheduledDate ?? w.Date, WoLeaf(w)));
+        if (PageAccess.CanOpen("purchaseorders"))
+            foreach (var o in _pos.Where(o => o.ProjectId == p.Id))
+                list.Add((o.Date, new Leaf($"Purchase Order PO:{o.Number}  ·  {o.Date:MM/dd/yyyy}  ·  {o.Status}  ·  {o.Vendor?.Name}  ·  {o.Total:C}",
+                    $"{o.Number} purchase order {o.Vendor?.Name}".ToLowerInvariant(),
+                    () => { if (!PageAccess.Require("purchaseorders")) return; new PurchaseOrderEditWindow(o.Id) { Owner = Owner }.ShowDialog(); Reload(); })));
+        if (PageAccess.CanOpen("rfqs"))
+            foreach (var r in _rfqs.Where(r => r.ProjectId == p.Id))
+                list.Add((r.Date, new Leaf($"RFQ:{r.Number}  ·  {r.Date:MM/dd/yyyy}  ·  {r.Status}  ·  {r.Subject}", $"{r.Number} rfq {r.Subject}".ToLowerInvariant(),
+                    () => { if (!PageAccess.Require("rfqs")) return; new RfqEditWindow(r.Id) { Owner = Owner }.ShowDialog(); Reload(); })));
+        if (PageAccess.CanOpen("rfis"))
+            foreach (var r in _rfis.Where(r => r.ProjectId == p.Id))
+                list.Add((r.Date, new Leaf($"RFI:{r.Number}  ·  {r.Date:MM/dd/yyyy}  ·  {r.Status}  ·  {r.Subject}" + (r.CostImpact != 0 ? $"  ·  {r.CostImpact:C}" : ""),
+                    $"{r.Number} rfi {r.Subject}".ToLowerInvariant(),
+                    () =>
+                    {
+                        if (!PageAccess.Require("rfis")) return;
+                        using var db = new AppDbContext();
+                        var fresh = db.Rfis.Include(x => x.Project).FirstOrDefault(x => x.Id == r.Id);
+                        if (fresh != null) new RfiEditWindow(fresh) { Owner = Owner }.ShowDialog();
+                        Reload();
+                    })));
         foreach (var a in p.Attachments)
             list.Add((a.AddedAt, new Leaf($"{Path.GetExtension(a.FileName).TrimStart('.').ToUpperInvariant()} file  ·  {a.FileName}  ·  added {a.AddedAt:MM/dd/yyyy}",
                 $"{a.FileName} file".ToLowerInvariant(), () => OpenFile(a.RelativePath))));

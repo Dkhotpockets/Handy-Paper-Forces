@@ -19,10 +19,15 @@ public partial class RecoveryWindow : Window
     {
         ErrorText.Text = "";
         var err = RecoveryService.ResetPassword(UsernameBox.Text, KeyBox.Text, NewPasswordBox.Password, ConfirmBox.Password);
+        KeyBox.Clear();
+        NewPasswordBox.Clear();
+        ConfirmBox.Clear();
         if (err != null) { ErrorText.Text = err; return; }
 
-        MessageBox.Show("Password changed. You can log in with the new password now.", "Password reset",
-            MessageBoxButton.OK, MessageBoxImage.Information);
+        var msg = "Password changed. You can log in with the new password now.";
+        if (!string.IsNullOrEmpty(RecoveryService.LastReplacementKey))
+            msg += $"\n\nYour old recovery key has been retired. Save this new one-time replacement recovery key:\n\n{RecoveryService.LastReplacementKey}";
+        MessageBox.Show(this, msg, "Password reset", MessageBoxButton.OK, MessageBoxImage.Information);
         DialogResult = true;
     }
 }

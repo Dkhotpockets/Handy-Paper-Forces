@@ -42,7 +42,7 @@ public partial class PurchaseOrderEditWindow : Window
             using var db = new AppDbContext();
             var co = db.Companies.Find(1) ?? new Models.Company();
             var body = $"Hello,\n\nPlease see purchase order PO:{_vm.Number}" + (_vm.SelectedProject != null ? $" for {_vm.SelectedProject.Name}" : "") +
-                       $". The PDF is saved at:\n{path}\n(attach it to this email).\n\nThank you,\n{co.Name}\n{co.Phone}";
+                       $" (attached).\n\nThank you,\n{co.Name}\n{co.Phone}";
             var url = $"mailto:{Uri.EscapeDataString(_vm.SelectedVendor?.Email ?? "")}?subject={Uri.EscapeDataString($"{co.Name} Purchase Order PO:{_vm.Number}")}&body={Uri.EscapeDataString(body)}";
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });

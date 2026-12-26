@@ -16,7 +16,7 @@ public static class LaborCostService
     public static Dictionary<int, decimal> BuildRates(IEnumerable<TimeClockEntry> entries, IEnumerable<WorkOrder> workOrders, Company co)
     {
         var r1 = co.LaborRate1 > 0 ? co.LaborRate1 : 85m;
-        var r2 = co.LaborRate2 >= 0 && co.LaborRate2 != 0 ? co.LaborRate2 : 50m;
+        var r2 = co.LaborRate2 >= 0 ? co.LaborRate2 : 50m;
         var woProject = workOrders.ToDictionary(w => w.Id, w => w.ProjectId);
         var rates = new Dictionary<int, decimal>();
         var firstOnJob = new Dictionary<string, int>();
@@ -41,7 +41,7 @@ public static class LaborCostService
     public static string JobLabel(TimeClockEntry t)
     {
         if (t.WorkOrder != null)
-            return $"WO WO:{t.WorkOrder.Number}" + (t.WorkOrder.Client != null ? $" · {t.WorkOrder.Client.Name}" : "");
+            return $"WO:{t.WorkOrder.Number}" + (t.WorkOrder.Client != null ? $" · {t.WorkOrder.Client.Name}" : "");
         if (t.Project != null) return $"Project: {t.Project.Name}";
         return "No job";
     }

@@ -72,26 +72,59 @@ public static class PageAccess
     public const string AdminRole = "Admin";
     public const string StandardRole = "Standard";
 
-    private static (string Role, HashSet<string> Pages)? _cache;
+    private static (string Role, HashSet<string> Pages, DateTime LoadedAt)? _cache;
+    private static DateTime _lastUserCheck = DateTime.MinValue;
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
 
     /// <summary>Forget the cached pages (after roles change or someone signs in).</summary>
-    public static void Reset() => _cache = null;
+    public static void Reset() { _cache = null; _lastUserCheck = DateTime.MinValue; }
+
+    private static void RefreshCurrentUserIfStale()
+    {
+        var me = CurrentSession.CurrentUser;
+        if (me == null || (DateTime.UtcNow - _lastUserCheck) < CacheTtl) return;
+        try
+        {
+            using var db = new AppDbContext();
+            var row = db.Users.Where(u => u.Id == me.Id).Select(u => new { u.Role, u.Active }).FirstOrDefault();
+            _lastUserCheck = DateTime.UtcNow;
+            if (row == null || !row.Active)
+            {
+                me.Active = false;
+                me.Role = "";
+                _cache = null;
+            }
+            else if (row.Role != me.Role)
+            {
+                me.Role = row.Role;
+                _cache = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Append(AppDbContext.DataFolder, "PageAccess.RefreshCurrentUserIfStale: " + ex.Message);
+        }
+    }
 
     private static HashSet<string> PagesFor(string role)
     {
-        if (_cache is { } c && c.Role == role) return c.Pages;
-        HashSet<string> pages;
+        if (_cache is { } c && c.Role == role && (DateTime.UtcNow - c.LoadedAt) < CacheTtl) return c.Pages;
         try
         {
             using var db = new AppDbContext();
             var r = db.AppRoles.FirstOrDefault(x => x.Name == role);
-            pages = r == null
-                ? (role == StandardRole ? All.Select(p => p.Key).Where(k => k != "clockedin").ToHashSet() : new HashSet<string>())
+            var pages = r == null
+                ? (role == StandardRole ? All.Select(p => p.Key).Where(k => k != "clockedin").ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase))
                 : Split(r.Pages);
+            _cache = (role, pages, DateTime.UtcNow);
+            return pages;
         }
-        catch { pages = new HashSet<string>(); }
-        _cache = (role, pages);
-        return pages;
+        catch (Exception ex)
+        {
+            ErrorLog.Append(AppDbContext.DataFolder, $"PageAccess.PagesFor({role}): {ex.Message}");
+            // Never permanently cache an empty set on a transient DB busy error; reuse last good cache if available.
+            return _cache is { } prev && prev.Role == role ? prev.Pages : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
     }
 
     public static HashSet<string> Split(string pages)
@@ -100,12 +133,30 @@ public static class PageAccess
     /// <summary>May the signed-in person open this page?</summary>
     public static bool CanOpen(string? key)
     {
+        RefreshCurrentUserIfStale();
+        if (CurrentSession.CurrentUser is { Active: false }) return false;
         if (string.IsNullOrEmpty(key) || key == "dashboard") return true;
         if (CurrentSession.IsAdmin) return true;
         if (AdminOnly.Contains(key)) return false;
         var role = CurrentSession.CurrentUser?.Role ?? "";
         if (role == "") return false;
         return PagesFor(role).Contains(key);
+    }
+
+    /// <summary>Checks access and shows a consistent message if denied.</summary>
+    public static bool Require(string key, bool quiet = false)
+    {
+        if (CanOpen(key)) return true;
+        if (!quiet)
+        {
+            try
+            {
+                System.Windows.MessageBox.Show("Your role doesn't include this area. An Admin can add it under Team > Roles.",
+                    "No access", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            }
+            catch { }
+        }
+        return false;
     }
 
     /// <summary>Does the signed-in person have at least one page in this sidebar section?</summary>

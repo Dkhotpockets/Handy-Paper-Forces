@@ -6,6 +6,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using HandyPaperForces.Data;
+using HandyPaperForces.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace HandyPaperForces.Views;
@@ -31,46 +32,57 @@ public class InHouseList : StackPanel
         Col(_projects, "Number", "Number", 0.8); Col(_projects, "Project", "Name", 2); Col(_projects, "Client", "Client", 1.3);
         Col(_projects, "Status", "Status", 0.8); Col(_projects, "Start", "Start", 0.8, "MM/dd/yyyy"); Col(_projects, "Target", "Target", 0.8, "MM/dd/yyyy");
         Col(_projects, "Planned finish", "Finish", 0.9); Col(_projects, "Done", "Progress", 0.5); Col(_projects, "Next up", "Next", 1.8);
-        _projects.MouseDoubleClick += (_, e) => { if (Row(e) is ProjectRow r) Open(new ProjectEditWindow(r.Id)); };
+        _projects.MouseDoubleClick += (_, e) => { if (Row(e) is ProjectRow r && PageAccess.Require("projects")) Open(new ProjectEditWindow(r.Id)); };
         Children.Add(_projects);
 
         Children.Add(_workOrdersTitle);
         Col(_workOrders, "Number", "Number", 0.8); Col(_workOrders, "Job", "Job", 2); Col(_workOrders, "Client", "Client", 1.3);
         Col(_workOrders, "Project", "Project", 1.3); Col(_workOrders, "Status", "Status", 0.8); Col(_workOrders, "Priority", "Priority", 0.7);
         Col(_workOrders, "Date", "Date", 0.8, "MM/dd/yyyy"); Col(_workOrders, "Scheduled", "Scheduled", 0.8, "MM/dd/yyyy");
-        _workOrders.MouseDoubleClick += (_, e) => { if (Row(e) is WorkOrderRow r) Open(new WorkOrderEditWindow(r.Id, null)); };
+        _workOrders.MouseDoubleClick += (_, e) => { if (Row(e) is WorkOrderRow r && PageAccess.Require("workorders")) Open(new WorkOrderEditWindow(r.Id, null)); };
         Children.Add(_workOrders);
         Loaded += (_, _) => Refresh();
     }
 
-    private void Refresh()
+    public void Refresh()
     {
         try
         {
-            using var db = new AppDbContext();
-            var projects = db.Projects.AsNoTracking().Include(p => p.Client).Include(p => p.Tasks)
-                .Where(p => p.Status != "Completed" && p.Status != "Cancelled").ToList()
-                .OrderBy(p => p.StartDate).ThenBy(p => p.Number).ToList();
-            _projects.ItemsSource = projects.Select(p =>
-            {
-                var work = p.Tasks.Where(t => !t.IsPhase).ToList();
-                var total = work.Sum(t => Math.Max(1, t.DurationDays));
-                var pct = total > 0 ? (int)Math.Round(work.Sum(t => (double)t.PercentComplete * Math.Max(1, t.DurationDays)) / total) : 0;
-                var finish = work.Count > 0 ? work.Max(t => t.IsHourly ? t.EndMoment.Date : t.EndDate) : (DateTime?)null;
-                var next = work.Where(t => t.PercentComplete < 100 && t.Status != "Done").OrderBy(t => t.StartMoment).FirstOrDefault();
-                return new ProjectRow(p.Id, p.NumberLabel, p.Name, p.Client?.Name ?? "", p.Status, p.StartDate, p.EndDate,
-                    finish?.ToString("MM/dd/yyyy") ?? "no tasks", work.Count > 0 ? pct + "%" : "",
-                    next == null ? "" : $"{next.Name} ({next.StartMoment:MM/dd})");
-            }).ToList();
-            _projectsTitle.Text = $"Current projects ({projects.Count})";
+            var canProjects = PageAccess.CanOpen("projects");
+            var canWos = PageAccess.CanOpen("workorders");
+            _projectsTitle.Visibility = _projects.Visibility = canProjects ? Visibility.Visible : Visibility.Collapsed;
+            _workOrdersTitle.Visibility = _workOrders.Visibility = canWos ? Visibility.Visible : Visibility.Collapsed;
 
-            var wos = db.WorkOrders.AsNoTracking().Include(w => w.Client).Include(w => w.Project)
-                .Where(w => w.Status != "Completed" && w.Status != "Cancelled").ToList()
-                .OrderBy(w => w.ScheduledDate ?? w.Date).ThenBy(w => w.Number).ToList();
-            _workOrders.ItemsSource = wos.Select(w => new WorkOrderRow(w.Id, w.NumberLabel,
-                string.IsNullOrWhiteSpace(w.Job) ? w.Description : w.Job, w.Client?.Name ?? "",
-                w.Project == null ? "" : $"{w.Project.NumberLabel} {w.Project.Name}", w.Status, w.Priority, w.Date, w.ScheduledDate)).ToList();
-            _workOrdersTitle.Text = $"Work orders in house ({wos.Count})";
+            using var db = new AppDbContext();
+            if (canProjects)
+            {
+                var projects = db.Projects.AsNoTracking().Include(p => p.Client).Include(p => p.Tasks)
+                    .Where(p => p.Status != "Completed" && p.Status != "Cancelled").ToList()
+                    .OrderBy(p => p.StartDate).ThenBy(p => p.Number).ToList();
+                _projects.ItemsSource = projects.Select(p =>
+                {
+                    var work = p.Tasks.Where(t => !t.IsPhase).ToList();
+                    var total = work.Sum(t => Math.Max(1, t.DurationDays));
+                    var pct = total > 0 ? (int)Math.Round(work.Sum(t => (double)t.PercentComplete * Math.Max(1, t.DurationDays)) / total) : 0;
+                    var finish = work.Count > 0 ? work.Max(t => t.IsHourly ? t.EndMoment.Date : t.EndDate) : (DateTime?)null;
+                    var next = work.Where(t => t.PercentComplete < 100 && t.Status != "Done").OrderBy(t => t.StartMoment).FirstOrDefault();
+                    return new ProjectRow(p.Id, p.NumberLabel, p.Name, p.Client?.Name ?? "", p.Status, p.StartDate, p.EndDate,
+                        finish?.ToString("MM/dd/yyyy") ?? "no tasks", work.Count > 0 ? pct + "%" : "",
+                        next == null ? "" : $"{next.Name} ({next.StartMoment:MM/dd})");
+                }).ToList();
+                _projectsTitle.Text = $"Current projects ({projects.Count})";
+            }
+
+            if (canWos)
+            {
+                var wos = db.WorkOrders.AsNoTracking().Include(w => w.Client).Include(w => w.Project)
+                    .Where(w => w.Status != "Completed" && w.Status != "Cancelled").ToList()
+                    .OrderBy(w => w.ScheduledDate ?? w.Date).ThenBy(w => w.Number).ToList();
+                _workOrders.ItemsSource = wos.Select(w => new WorkOrderRow(w.Id, w.NumberLabel,
+                    string.IsNullOrWhiteSpace(w.Job) ? w.Description : w.Job, w.Client?.Name ?? "",
+                    w.Project == null ? "" : $"{w.Project.NumberLabel} {w.Project.Name}", w.Status, w.Priority, w.Date, w.ScheduledDate)).ToList();
+                _workOrdersTitle.Text = $"Work orders in house ({wos.Count})";
+            }
         }
         catch (Exception ex)
         {

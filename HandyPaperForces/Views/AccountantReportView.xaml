@@ -10,7 +10,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" Text="Accountant Report" FontSize="22" FontWeight="Bold"
-                   Foreground="{StaticResource DarkBrush}" Margin="0,0,0,12"/>
+                   Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,12"/>
 
         <WrapPanel Grid.Row="1"  Margin="0,0,0,12" VerticalAlignment="Center">
             <TextBlock Text="From:" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -23,7 +23,7 @@
 
         <DataGrid Grid.Row="2" ItemsSource="{Binding ExpensesByCategory}"
                   AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                  Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+                  Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Expense category" Binding="{Binding Category}" Width="2*"/>
                 <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat={}{0:C}}" Width="1*"/>
@@ -34,7 +34,7 @@
             <TextBlock Text="{Binding TotalRevenue, StringFormat=Revenue (payments received): {0:C}}" FontWeight="Bold"/>
             <TextBlock Text="{Binding TotalExpenses, StringFormat=Total expenses: {0:C}}" FontWeight="Bold"/>
             <TextBlock Text="{Binding NetIncome, StringFormat=Net income: {0:C}}" FontSize="18" FontWeight="Bold"
-                       Foreground="{StaticResource AccentBrush}"/>
+                       Foreground="{DynamicResource AccentBrush}"/>
         </StackPanel>
     </Grid>
 </UserControl>

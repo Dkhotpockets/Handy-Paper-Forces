@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Name="RootWindow"
         Title="Time Estimate" Height="880" Width="1040" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BgBrush}">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -13,7 +13,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" x:Name="HeaderText" FontSize="20" FontWeight="Bold"
-                   Foreground="{StaticResource DarkBrush}" Margin="0,0,0,12"/>
+                   Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,12"/>
 
         <Grid Grid.Row="1" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
@@ -54,7 +54,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Calc}">
                     <StackPanel Margin="0,4,12,0">
                         <CheckBox Content="Use the system calculator on this estimate" IsChecked="{Binding Enabled}" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                        <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
+                        <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
                                    Text="Pick a system and its saved numbers fill in. Change the counts for this job and the component quantities and hours recalculate. Use &quot;Save as default&quot; to keep a system's numbers for future estimates. Manage systems under Manufacturing &gt; System Types, and component rules under Components."/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -91,7 +91,7 @@
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <Button Content="{Binding SaveDefaultText}" Command="{Binding SaveDefaultCommand}"
                                     Visibility="{Binding HasSystem, Converter={StaticResource BoolToVisibility}}"/>
-                            <TextBlock Text="{Binding SizeText}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding SizeText}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </StackPanel>
 
                         <Grid Margin="0,4,0,0">
@@ -138,10 +138,10 @@
                         </DataGrid>
                         <TextBlock Text="{Binding TotalText}" FontSize="16" FontWeight="Bold" Margin="0,8,0,8" TextWrapping="Wrap"/>
 
-                        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8">
                             <StackPanel>
                                 <TextBlock Text="Add to a project's schedule" FontWeight="Bold" Margin="0,0,0,4"/>
-                                <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
                                            Text="Adds one task per group (Panels, Welding, Steel...) after the project's existing tasks, sized by shop hours x workers. Components added on the Edit tab go in as one more task."/>
                                 <StackPanel Orientation="Horizontal">
                                     <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name" Width="280"/>
@@ -181,7 +181,7 @@
                     <DataGrid x:Name="ItemsGrid" Grid.Row="1"
                               ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
                               AutoGenerateColumns="False" CanUserAddRows="False"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column"
                               CanUserSortColumns="False"
                               PreviewMouseLeftButtonDown="ItemsGrid_PreviewMouseLeftButtonDown"
                               PreviewMouseMove="ItemsGrid_PreviewMouseMove"
@@ -208,7 +208,7 @@
 
                     <DataGrid Grid.Row="0" ItemsSource="{Binding ResultRows}"
                               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Group" Binding="{Binding Group}" Width="1.4*"/>
                             <DataGridTextColumn Header="Style" Binding="{Binding Style}" Width="1.2*"/>
@@ -219,9 +219,9 @@
 
                     <StackPanel Grid.Row="1" Margin="0,12,0,0" HorizontalAlignment="Right">
                         <TextBlock Text="{Binding TotalHours, StringFormat=Total hours: {0:0.00}}" FontSize="16" FontWeight="Bold"
-                                   Foreground="{StaticResource DarkBrush}"/>
+                                   Foreground="{DynamicResource DarkBrush}"/>
                         <TextBlock Text="{Binding TotalCost, StringFormat=Total cost: {0:C}}" FontSize="18" FontWeight="Bold"
-                                   Foreground="{StaticResource AccentBrush}"/>
+                                   Foreground="{DynamicResource AccentBrush}"/>
                     </StackPanel>
                 </Grid>
             </TabItem>

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Name="RootWindow"
         Title="Purchase Order" Height="860" Width="1000" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BgBrush}">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -12,7 +12,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" x:Name="HeaderText" FontSize="20" FontWeight="Bold"
-                   Foreground="{StaticResource DarkBrush}" Margin="0,0,0,12"/>
+                   Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,12"/>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,0,8,0">
@@ -24,7 +24,7 @@
                 <StackPanel Grid.Column="0" Margin="0,0,10,0">
                     <Label Content="Vendor"/>
                     <ComboBox ItemsSource="{Binding Vendors}" SelectedItem="{Binding SelectedVendor}" DisplayMemberPath="Name"/>
-                    <TextBlock Text="{Binding VendorDetails}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <TextBlock Text="{Binding VendorDetails}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                     <Label Content="Project (for job costing)"/>
                     <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name"/>
                     <Label Content="Notes / delivery instructions"/>
@@ -55,7 +55,7 @@
                 <Button Content="Remove item" Command="{Binding RemoveItemCommand}" Background="#B4232D" Foreground="White"/>
             </WrapPanel>
             <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" MinHeight="120" MaxHeight="300"
-                      AutoGenerateColumns="False" CanUserAddRows="False" Background="{StaticResource SurfaceBrush}"
+                      AutoGenerateColumns="False" CanUserAddRows="False" Background="{DynamicResource SurfaceBrush}"
                       GridLinesVisibility="Horizontal" HeadersVisibility="Column">
                 <DataGrid.Columns>
                     <DataGridComboBoxColumn Header="PART (OPTIONAL)" SelectedItemBinding="{Binding Part}"
@@ -74,7 +74,7 @@
                 <Button Content="Receive entered quantities into stock" Command="{Binding ReceiveCommand}"/>
                 <Button Content="Receive everything remaining" Command="{Binding ReceiveAllCommand}"/>
             </WrapPanel>
-            <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+            <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
                        Text="Lines tied to a part go into stock at MAIN at the PO unit cost. Free-text lines are tracked as received but don't change stock. Save the PO first."/>
 
             <Grid Margin="0,14,0,0">
@@ -82,7 +82,7 @@
                 <StackPanel>
                     <TextBlock Text="Payments to this vendor" FontSize="16" FontWeight="Bold" Margin="0,0,0,6"/>
                     <DataGrid ItemsSource="{Binding Payments}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="150">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="150">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="DATE" Binding="{Binding Date, StringFormat=d}" Width="*"/>
                             <DataGridTextColumn Header="METHOD" Binding="{Binding PaymentMethod}" Width="*"/>
@@ -97,15 +97,15 @@
                         <TextBox Text="{Binding PayAmount, StringFormat={}{0:0.00}}" Width="90" Margin="8,0,8,8" ToolTip="Amount"/>
                         <Button Content="Record payment" Style="{StaticResource AccentButton}" Command="{Binding RecordPaymentCommand}"/>
                     </WrapPanel>
-                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                    <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
                                Text="Each payment is also added to Expenses and to the project's money out."/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="20,0,0,0" HorizontalAlignment="Right">
                     <TextBlock Text="{Binding ItemsTotal, StringFormat=Items: {0:C}}" HorizontalAlignment="Right"/>
                     <TextBlock Text="{Binding Shipping, StringFormat=Shipping / other: {0:C}}" HorizontalAlignment="Right"/>
-                    <TextBlock Text="{Binding Total, StringFormat=Total: {0:C}}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Right" Foreground="{StaticResource DarkBrush}"/>
+                    <TextBlock Text="{Binding Total, StringFormat=Total: {0:C}}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Right" Foreground="{DynamicResource DarkBrush}"/>
                     <TextBlock Text="{Binding Paid, StringFormat=Paid to vendor: {0:C}}" HorizontalAlignment="Right"/>
-                    <TextBlock Text="{Binding Balance, StringFormat=Balance owed: {0:C}}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}"/>
+                    <TextBlock Text="{Binding Balance, StringFormat=Balance owed: {0:C}}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Right" Foreground="{DynamicResource AccentBrush}"/>
                 </StackPanel>
             </Grid>
         </StackPanel>

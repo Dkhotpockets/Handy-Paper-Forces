@@ -107,7 +107,7 @@ public class MoneyTests : TestDb
     [Fact, Trait("HPF", "HPF-044")]
     public void Invoice_due_dates_and_overdue()
     {
-        var d = Doc(DocType.Invoice, 0, (1, 100)); d.Date = new DateTime(2026, 12, 1);
+        var d = Doc(DocType.Invoice, 0, (1, 100)); d.Status = "Sent"; d.Date = new DateTime(2026, 12, 1);
         Assert.Equal(new DateTime(2026, 12, 31), d.EffectiveDue);          // no due date: 30 days
         d.Due = new DateTime(2026, 12, 15);
         Assert.Equal(new DateTime(2026, 12, 15), d.EffectiveDue);
@@ -298,14 +298,81 @@ public class MoneyTests : TestDb
     public void Payroll_hourly_overtime_salary_mileage_and_withholding()
     {
         var hourly = new PayrollRunItem { HourlyRate = 25.50m, RegularHours = 40, OvertimeHours = 3.5m, MileageReimbursement = 33.50m, WithholdingPct = 12.5m };
-        Assert.Equal(25.50m * 40 + 25.50m * 1.5m * 3.5m + 33.50m, hourly.GrossPay);
-        Assert.Equal(Math.Round(hourly.GrossPay * 0.125m, 2, MidpointRounding.AwayFromZero), hourly.Withheld);
+        var expectedTaxable = Math.Round(25.50m * 40 + 25.50m * 1.5m * 3.5m, 2, MidpointRounding.AwayFromZero);
+        Assert.Equal(expectedTaxable, hourly.TaxablePay);
+        Assert.Equal(expectedTaxable + 33.50m, hourly.GrossPay);
+        // Mileage reimbursement is non-taxable and excluded from withholding.
+        Assert.Equal(Math.Round(expectedTaxable * 0.125m, 2, MidpointRounding.AwayFromZero), hourly.Withheld);
         Assert.Equal(hourly.GrossPay - hourly.Withheld, hourly.NetPay);
         var salary = new PayrollRunItem { FlatPay = 2307.69m, WithholdingPct = 15 };
         Assert.Equal(2307.69m, salary.GrossPay);
         Assert.Equal(346.15m, salary.Withheld);   // 346.1535 -> cents
         var vm = new PayrollRunItemEditViewModel { HourlyRate = 20, RegularHours = 10, OvertimeHours = 1, WithholdingPct = 10 };
         Assert.Equal(230m, vm.GrossPay); Assert.Equal(207m, vm.NetPay);
+    }
+
+    [Fact]
+    public void Client_credit_transfers_are_not_double_counted_as_cash_revenue_or_tax()
+    {
+        int cid; using (var db = Db()) { var c = new Client { Company = "Credit Test" }; db.Clients.Add(c); db.SaveChanges(); cid = c.Id; }
+        AddDoc(DocType.Invoice, 2612010, "Credit Test", rate: 500, clientId: cid, date: new DateTime(2026, 11, 1), taxRate: 10, payments: new[] { 650m }); // total 550, overpaid by 100
+        var second = AddDoc(DocType.Invoice, 2612011, "Credit Test", rate: 100, clientId: cid, date: new DateTime(2026, 11, 5));
+        using (var db = Db()) { db.Payments.Add(new Payment { DocumentId = second.Id, Date = new DateTime(2026, 11, 5), Amount = 100m, Method = CreditService.Method }); db.SaveChanges(); }
+        var f = FinanceData.Load();
+        Assert.Equal(650m, f.PaymentsReceived(2026, 11)); // only actual cash received, not 750
+        Assert.Equal(0m, f.OutstandingReceivables);
+    }
+
+    [Fact]
+    public void Draft_invoices_and_draft_payroll_runs_are_excluded_from_AR_and_cash_expenses()
+    {
+        AddDoc(DocType.Invoice, 2612020, "Draft Co", rate: 999, status: "Draft", date: new DateTime(2026, 10, 1), due: new DateTime(2026, 10, 10));
+        using (var db = Db())
+        {
+            var emp = new Employee { Name = "Tim" }; db.Employees.Add(emp); db.SaveChanges();
+            var draftRun = new PayrollRun { RunDate = new DateTime(2026, 10, 15), Status = "Draft" };
+            draftRun.Items.Add(new PayrollRunItem { EmployeeId = emp.Id, EmployeeName = "Tim", HourlyRate = 30, RegularHours = 40 });
+            db.PayrollRuns.Add(draftRun); db.SaveChanges();
+        }
+        var f = FinanceData.Load();
+        Assert.Equal(0m, f.OutstandingReceivables);
+        Assert.Empty(ARAgingService.Build(new DateTime(2026, 12, 1)).Rows);
+        Assert.Equal(0m, f.Payroll(2026, 10));
+    }
+
+    [Fact]
+    public void Plural_Materials_category_converts_to_WorkOrder_materials_and_ShopHours_prints_on_PDF()
+    {
+        using (var db = Db())
+        {
+            db.Companies.Find(1)!.ShopHours = "Mon-Fri 7:00 AM - 3:30 PM";
+            var est = new Document { Type = DocType.Estimate, Number = 2612099, CustomerName = "Metal Co" };
+            est.Items.Add(new DocItem { Category = "Materials", Description = "10ga Plate", Qty = 3, Rate = 200 });
+            est.Items.Add(new DocItem { Category = "Labor / Service", Description = "Weld", Qty = 5, Rate = 85 });
+            db.Documents.Add(est); db.SaveChanges();
+            var wo = DocumentConversion.ToWorkOrder(db, est);
+            Assert.Single(wo.Tasks);
+            Assert.Contains("3 × 10ga Plate", wo.Materials);
+            using var pdf = UglyToad.PdfPig.PdfDocument.Open(DocumentPdfBuilder.Generate(est, db.Companies.Find(1)!));
+            var text = string.Join(" ", pdf.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+            Assert.Contains("Mon-Fri", text);
+        }
+    }
+
+    [Fact]
+    public void Inventory_transfer_validates_positive_qty_distinct_locations_and_source_stock()
+    {
+        int pid;
+        using (var db = Db()) { var p = new Part { PartNumber = "T-1", Name = "Plate" }; db.Parts.Add(p); db.SaveChanges(); pid = p.Id; }
+        InventoryTransactionService.Post(pid, null, "Receipt", 5, "INIT", "", "MAIN", 10);
+        Assert.Throws<ArgumentOutOfRangeException>(() => InventoryTransactionService.Transfer(pid, null, 0, "MAIN", "SHOP", "", ""));
+        Assert.Throws<InvalidOperationException>(() => InventoryTransactionService.Transfer(pid, null, 2, "MAIN", "MAIN", "", ""));
+        Assert.Throws<InvalidOperationException>(() => InventoryTransactionService.Transfer(pid, null, 10, "MAIN", "SHOP", "", ""));
+        InventoryTransactionService.Transfer(pid, null, 3, "MAIN", "SHOP", "TR1", "");
+        using var db2 = Db();
+        var item = new StockCalculator(db2).Get(pid, null)!;
+        Assert.Equal(2m, item.Locations["MAIN"]);
+        Assert.Equal(3m, item.Locations["SHOP"]);
     }
 
     [Fact, Trait("HPF", "HPF-090")]

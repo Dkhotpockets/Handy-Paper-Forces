@@ -1,102 +1,99 @@
-# Handy Paper Forces (C# / WPF)
+# Mettle Shop Manager (C# / WPF)
 
-**Now named Mettle Shop Manager** (formerly Handy Paper Forces).
+*(Formerly Handy Paper Forces — solution, assembly, and default data folder retain `HandyPaperForces` for seamless upgrade compatibility with existing installs.)*
 
-Invoices, estimates, and client management for Handy Force LLC — rewritten from the earlier Electron/React version into a native Windows app using C# and WPF, with a local SQLite database.
+An all-in-one, local-first Windows shop management suite for custom metal fabrication, job shops, and field-service contractors — built natively in **C# / .NET 10 / WPF** with a local **SQLite** database (zero monthly subscriptions, full offline operation).
 
-This is a **core-subset rewrite in progress**, built for Windows. Done so far:
-- Clients, Invoices, and Estimates — list, create, edit, delete
-- Print / PDF export (letterhead, line items, totals) via QuestPDF, opened in the system's default PDF viewer
-- Payments received / partial payments / balance due on invoices
-- Recurring invoices (weekly/monthly/quarterly/yearly), with a "Generate due recurring invoices" action
-- Signature capture (mouse/pen) stored on a document and included on the printed PDF
-- File attachments on Estimates (PDF/DWG uploads, stored under the app's data folder)
-- Company settings: logo, address, payment instructions, and an optional "Pay now" link + QR code shown on invoices
-- Work Orders — list, create, edit, delete, optionally linked to a Client and/or Project
-- Projects — list, create, edit, delete, with file attachments, a task schedule, and the Work Orders tied to that project shown right in the project editor
-- Project scheduling — tasks with day-based duration and an optional "depends on" predecessor; dependent tasks automatically reschedule to start the day after their predecessor finishes, visualized as a Gantt-style bar chart
-- Vendors — list, create, edit, delete
-- Parts (purchased/raw stock) and House Parts (built in-house) — each with a reorder point/quantity, a bill of materials for House Parts (made of Parts and/or other House Parts), and a stock transaction log
-- Purchase Orders — create/edit, with a "Create POs from reorder shortages" action that auto-drafts one PO per vendor for every part below its reorder point, and a "Mark received" action that posts the stock back in automatically
-- Manufacturing Time Estimator — a component library (reusable fabrication operations with a Group, a Style, and minutes-per-unit) and an estimate builder: pick components with a quantity, reorder the line items by drag-and-drop, and see a read-only results breakdown grouped by Group/Style plus grand total hours and cost
-- Expenses — receipt photo capture, billable-to-client flag, and a billing sync that lets an Invoice pull in a client's unbilled expenses as line items (billed receipts print as an appendix on the invoice PDF)
-- AR Aging — open invoices bucketed by days overdue, with a "Draft reminder email" action per invoice
-- 1099 subcontractor reporting — flag a Vendor as a 1099 subcontractor and see a by-year report of anyone paid $600+
-- Employees, Time Clock (clock in/out with a correction log), Mileage tracking, and Payroll Runs (generate hours + mileage reimbursement from the Time Clock and Mileage logs, with a Finalize step)
-- Shop hours (shown on invoices/estimates alongside the other company info)
-- Login / multi-user accounts — Admin and Standard roles, with a first-run screen to create the initial Admin account; Admin-only areas (Users, Data & Backup) are hidden from Standard users
-- Data storage settings — relocate the data folder (copies existing data over automatically) and manual Export/Import of the whole data folder as a zip
-- Automatic daily backups (database + files, pruned after 30 days) plus a manual "Backup now" button
-- Dashboard — now the default screen on login: outstanding receivables, overdue invoice count, parts at/below reorder point, open work orders, open purchase orders, and tasks starting in the next 7 days
-- Job Profit report — invoiced total vs. expenses by client, with profit and margin %
-- Accountant Report — a date-range cash-basis P&L (payments received minus expenses by category, including payroll), exportable to PDF
-- Global Search — searches Clients, Vendors, Invoices/Estimates, Work Orders, Projects, Parts, House Parts, Employees, and Expenses at once, with a one-click "Open" into the matching record's editor
+---
 
-Automatic app updates are intentionally not built (parked for now). Everything else from the original checklist is now covered.
+## Key Capabilities
 
-The project is split into two parts on purpose:
-- **`HandyPaperForces.Data`** — a plain .NET 10 class library holding the data models, the EF Core `AppDbContext`, and the database migrations. No WPF-specific code lives here.
-- **`HandyPaperForces`** — the WPF desktop app, which references the Data library.
+- **Sales & Clients** — Clients, Estimates, Invoices (including `Void` status), Payments & Client Credits, Recurring Invoices, RFQs, RFIs, Signature capture (288 DPI with undo & baseline), PDF export via QuestPDF (including Company Shop Hours, Pay-Now `https://` link & QR code, and billed receipt appendices), and organized per-client/per-project document folders.
+- **Projects, Work Orders & Shop Scheduling** — Projects with estimate sheets, file attachments, hardware lists & automatic stock reservations, nested Assemblies & System Types cascading into step tasks, day/hour task scheduling (`FS`/`SS`/`FF`/`SF` dependencies), interactive Gantt chart (including interactive pop-out & PDF sheet), Calendar view, and Field/Shop Work Orders with before/after photos.
+- **Purchasing & Inventory** — Vendors (with AES-256-GCM encrypted 1099 Tax IDs), Purchase Orders with auto-drafting from reorder/reservation shortages and partial/full receiving, Parts & in-house House Parts with multi-level BOMs (revision history, diffing, cycle-checked copy & CSV import), stock transfers, backorder tracking, and inventory valuation.
+- **Manufacturing Time Estimator** — Reusable fabrication component library with per-step operations, system calculator, and drag-and-drop time estimate builder with PDF export.
+- **Financial, Payroll & Accounting** — Expenses with receipt capture & billable-to-invoice sync, AR Aging with overdue email drafts, 1099 subcontractor reporting (`$600` through 2025, `$2,000` from 2026), Employees, Time Clock (with overlap/long-shift validation), Mileage tracking, Payroll Runs (per-week 40h overtime splitting, non-taxable mileage reimbursement, Finalize/Reopen lock), Job Profit, 10 yearly Reports (CSV & PDF), Accountant P&L Package, and **QuickBooks Desktop (`.IIF`) export**.
+- **Security, Multi-User Roles & Data Safety** — PBKDF2-SHA256 (600,000 iterations) password hashing, DPAPI-encrypted random session tokens (`UserSessions`), customizable page-level Roles (`Team > Roles`), Auto-lock, owner recovery key (rotated on use), automatic daily SQLite online backups kept outside the data folder (`Documents\Mettle Shop Manager Backups`), 30-day Trash & Activity Log, multi-PC edit-conflict detection, and manual in-app update checking (`Settings > Data & backups`).
+- **Modern Live-Themed Desktop UI** — Instant Light / Dark / System theme switching with Windows dark title bars, clickable Dashboard KPI drill-downs, header breadcrumbs with Back/Forward navigation, Global Search, and Per-Monitor V2 DPI scaling.
 
-This split exists because `dotnet-ef`'s migration tooling can't run directly against a WPF project in every build environment; keeping the data layer in its own plain library sidesteps that.
+---
 
-## Installing (for users)
+## Architecture
 
-1. Download **MettleShopManager-Setup-vX.Y.Z.exe** from the latest release on the Releases page.
-2. Run it. Windows may show a SmartScreen warning (the program isn't code-signed yet): click **More info**, then **Run anyway**.
-3. It installs for the current Windows user (no admin rights needed), with Start menu and desktop shortcuts. Remove it from Windows Settings > Apps.
-4. To update, run the newer Setup.exe (or use Settings > Check for updates in the program). Data is never touched by installing, updating or uninstalling.
+The solution is split into three projects:
+- **`HandyPaperForces.Data`** — Pure `.NET 10` class library containing data models, EF Core `AppDbContext` (SQLite), 32 migrations, `AuthService`, `PiiProtection`, `RecoveryService`, `DatabaseHealth`, `ErrorLog`, and `AppConfig`. Keeping this separate from WPF ensures `dotnet-ef` and headless tests run cleanly on any build machine.
+- **`HandyPaperForces`** — Native Windows `.NET 10` WPF desktop application referencing `HandyPaperForces.Data`.
+- **`HandyPaperForces.Tests`** — Automated xUnit test suite (209 tests) running against isolated throwaway temp folders (never touches real data).
 
-**Several PCs in one company (shared data):** on the main PC, an admin moves the data to a network drive (Settings > Data & backups). On each other PC, install the program and click **"Use our company's shared data..."** on the first screen, then pick that network folder. Don't use OneDrive/Dropbox/Google Drive folders for shared data.
+---
 
-Building the installer: `makensis -DVERSION=X.Y.Z -DSRC=<publish folder> -DICON=HandyPaperForces/app.ico -DOUT=MettleShopManager-Setup-vX.Y.Z.exe installer/HandyPaperForces.nsi` (NSIS 3).
+## Installing (for Users)
 
-## Requirements
-- .NET 10 SDK (or just the runtime, if running a self-contained published build)
-- Windows 10/11 to run the WPF app (WPF is Windows-only)
+1. Download **`MettleShopManager-Setup-vX.Y.Z.exe`** from Releases.
+2. Run it. Windows SmartScreen may warn if the binary is not yet code-signed: click **More info**, then **Run anyway**.
+3. Installs per-user into `%LOCALAPPDATA%\Programs\Mettle Shop Manager` (no admin rights required) with Start menu and desktop shortcuts and an entry in **Windows Settings > Apps**.
+4. To update, run the newer `Setup.exe` or use **Settings > Data & backups > Check for updates**. Installing, updating, or uninstalling never touches your database or backups.
 
-## Running in development
-```
-cd HandyPaperForces
-dotnet run
+**Multiple PCs sharing company data:**
+On the main PC, an Admin moves the data folder to a **local network share or NAS** (`\\server\share`) via **Settings > Data & backups**. On each additional PC, install the program and click **"Use our company's shared data..."** on the first-run sign-in screen. **Do not** place shared multi-PC data in OneDrive, Dropbox, or Google Drive — file-sync services can corrupt SQLite databases accessed by multiple PCs.
+
+---
+
+## Requirements (for Developers)
+
+- **.NET 10 SDK** (Windows 10/11 to run the WPF app; tests run cross-platform)
+- **NSIS 3** (`makensis`) — optional, only needed to build the Windows Setup `.exe`
+
+## Development Commands
+
+**Run the desktop app:**
+```powershell
+dotnet run --project HandyPaperForces
 ```
 
-## Publishing a standalone .exe
+**Build:**
+```powershell
+dotnet build HandyPaperForces\HandyPaperForces.csproj
 ```
-cd HandyPaperForces
-dotnet publish -r win-x64 --self-contained true -p:PublishSingleFile=true -c Release -o publish
-```
-This produces a single `HandyPaperForces.exe` in `publish/` (plus a handful of native WPF/SQLite DLLs and a `LatoFont/` folder that QuestPDF needs alongside it) that runs on any Windows machine with no prerequisites (the .NET runtime is bundled in).
 
-## Running the automated tests
-
-Run these before every release (on Windows, macOS or Linux; no display needed):
-
-```
+**Run all automated tests (run before every release):**
+```powershell
 dotnet test HandyPaperForces.Tests
 ```
-
-Every test works in its own throwaway data folder and never touches real data. Each test is tagged with the
-debug-checklist row it covers (`[Trait("HPF", "HPF-0xx")]`). To see results by checklist row:
-
-```
+To map test results to debug-checklist rows (`[Trait("HPF", "HPF-0xx")]`):
+```powershell
 dotnet test HandyPaperForces.Tests --logger "trx;LogFileName=results.trx"
-python3 HandyPaperForces.Tests/checklist-map.py
+python HandyPaperForces.Tests/checklist-map.py
 ```
 
-## Data storage
-Data lives in a SQLite database file at `%APPDATA%\HandyPaperForces\handypaperforces.db`, created and upgraded automatically on startup via EF Core migrations. Generated PDFs are saved under `%APPDATA%\HandyPaperForces\pdf\`, and estimate attachments under `%APPDATA%\HandyPaperForces\files\`.
-
-## Adding a new EF Core migration
-Schema changes happen in `HandyPaperForces.Data`. From that folder:
+**Publish a standalone self-contained `.exe`:**
+```powershell
+dotnet publish HandyPaperForces -r win-x64 --self-contained true -p:PublishSingleFile=true -c Release -o publish
 ```
-dotnet ef migrations add <Name> -o Data/Migrations
-```
-(`dotnet-ef` is installed as a local tool there — see `.config/dotnet-tools.json`.) The WPF app applies pending migrations automatically on startup.
 
-## Project layout
-- `HandyPaperForces.Data/Models/` — plain data classes (Client, Document, DocItem, Payment, Attachment, Company, WorkOrder, Project, ProjectTask, ProjectAttachment, Vendor, Part, HousePart, BomItem, InventoryTransaction, PurchaseOrder, PurchaseOrderItem)
-- `HandyPaperForces.Data/Data/` — the EF Core `AppDbContext` (SQLite) and migrations
-- `HandyPaperForces/Services/` — PDF generation (QuestPDF), file-attachment storage, recurring-invoice generation, project schedule cascading, inventory transactions, purchase-order drafting
-- `HandyPaperForces/ViewModels/` — MVVM view-models (hand-rolled, no external MVVM framework)
-- `HandyPaperForces/Views/` — XAML windows and user controls
+**Build the Windows installer (NSIS 3):**
+```powershell
+makensis -DVERSION=0.40.0 -DSRC=publish -DICON=HandyPaperForces/app.ico -DOUT=MettleShopManager-Setup-v0.40.0.exe installer/HandyPaperForces.nsi
+```
+
+**Add a new EF Core migration (from `HandyPaperForces.Data`):**
+```powershell
+cd HandyPaperForces.Data
+dotnet tool restore
+dotnet ef migrations add <MigrationName> -o Data/Migrations
+```
+Pending migrations are applied automatically on startup (with an automatic pre-upgrade backup and stale `__EFMigrationsLock` recovery).
+
+---
+
+## Data Storage & Backups
+
+- **Live database & attachments:** `%APPDATA%\HandyPaperForces\handypaperforces.db` and `%APPDATA%\HandyPaperForces\files\` (relocatable via Settings > Data & backups).
+- **Per-machine security state:** `%LOCALAPPDATA%\HandyPaperForces\` (DPAPI-encrypted session token, PII encryption key, staged pending restore, updater rollback state — never shared over SMB).
+- **Automatic daily backups:** `Documents\Mettle Shop Manager Backups\` (kept outside the live data folder, pruned after 30 days, configurable in Settings).
+
+---
+
+## Recent Review & Upgrade Details
+
+See **[REVIEW_AND_UPGRADES_v0.40.0.md](REVIEW_AND_UPGRADES_v0.40.0.md)** for the full technical audit, competitive benchmark, detailed file-by-file changelog for `v0.40.0`, and prioritized roadmap recommendations.

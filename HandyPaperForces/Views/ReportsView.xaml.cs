@@ -63,6 +63,22 @@ public partial class ReportsView : UserControl
         MessageBox.Show("Saved. It opens in Excel.", "Export CSV", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    private void QuickBooks_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog { Filter = "QuickBooks IIF (*.iif)|*.iif", FileName = $"mettle-quickbooks-{Year}.iif" };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            Services.SafeFile.WriteText(dlg.FileName, QuickBooksExportService.BuildIif(Year), bom: false);
+            MessageBox.Show($"Saved QuickBooks IIF export for {Year}.\n\nImport it in QuickBooks Desktop via File > Utilities > Import > IIF Files.",
+                "Export QuickBooks (.IIF)", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not create the QuickBooks export: {ex.Message}", "Export QuickBooks (.IIF)", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void Pdf_Click(object sender, RoutedEventArgs e)
     {
         if (Current == null) return;

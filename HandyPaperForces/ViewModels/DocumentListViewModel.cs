@@ -22,8 +22,10 @@ public class DocumentListViewModel : ViewModelBase
         set => Set(ref _selected, value);
     }
 
+    private System.Collections.Generic.List<Document> _allDocs = new();
+
     private string _search = "";
-    public string Search { get => _search; set { if (Set(ref _search, value)) Reload(); } }
+    public string Search { get => _search; set { if (Set(ref _search, value)) ApplyFilter(); } }
     public bool IsEstimates => Type == DocType.Estimate;
     public RelayCommand ConvertCommand { get; }
     public RelayCommand NewCommand { get; }
@@ -48,24 +50,30 @@ public class DocumentListViewModel : ViewModelBase
 
     public void Reload()
     {
-        Documents.Clear();
         using var db = new AppDbContext();
-        foreach (var d in db.Documents.Include(d => d.Items).Include(d => d.Payments).Include(d => d.Project)
-                     .Where(d => d.Type == Type).OrderByDescending(d => d.Number).ToList())
+        _allDocs = db.Documents.Include(d => d.Items).Include(d => d.Payments).Include(d => d.Project)
+            .Where(d => d.Type == Type).OrderByDescending(d => d.Number).ToList();
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        Documents.Clear();
+        foreach (var d in _allDocs)
             if (SearchService.ListMatches(d, Search))
                 Documents.Add(d);
     }
 
     private void New()
     {
-        var win = new DocumentEditWindow(Type, null);
+        var win = new DocumentEditWindow(Type, null) { Owner = Application.Current?.MainWindow };
         if (win.ShowDialog() == true) Reload();
     }
 
     public void Edit()
     {
         if (Selected == null) return;
-        var win = new DocumentEditWindow(Type, Selected.Id);
+        var win = new DocumentEditWindow(Type, Selected.Id) { Owner = Application.Current?.MainWindow };
         if (win.ShowDialog() == true) Reload();
     }
 

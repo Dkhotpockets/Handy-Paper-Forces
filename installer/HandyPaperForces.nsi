@@ -14,7 +14,7 @@ Unicode true
   !define SRC "publish-win"
 !endif
 !ifndef OUT
-  !define OUT "HandyPaperForces-Setup.exe"
+  !define OUT "MettleShopManager-Setup.exe"
 !endif
 
 !define APPNAME "Mettle Shop Manager"
@@ -55,12 +55,12 @@ VIAddVersionKey "LegalCopyright" ""
 
 ; The program must be closed before its files can be replaced.
 !macro CloseApp
-  nsExec::Exec 'cmd /c tasklist /FI "IMAGENAME eq ${EXE}" | find /I "${EXE}"'
+  nsExec::Exec '"$SYSDIR\cmd.exe" /c "$SYSDIR\tasklist.exe" /FI "IMAGENAME eq ${EXE}" | "$SYSDIR\find.exe" /I "${EXE}"'
   Pop $0
   ${If} $0 == 0
     MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "${APPNAME} is running. Save your work and close it, then click OK." IDOK +2
     Abort
-    nsExec::Exec 'cmd /c tasklist /FI "IMAGENAME eq ${EXE}" | find /I "${EXE}"'
+    nsExec::Exec '"$SYSDIR\cmd.exe" /c "$SYSDIR\tasklist.exe" /FI "IMAGENAME eq ${EXE}" | "$SYSDIR\find.exe" /I "${EXE}"'
     Pop $0
     ${If} $0 == 0
       MessageBox MB_OK|MB_ICONSTOP "${APPNAME} is still running. Close it and run Setup again."
@@ -98,7 +98,17 @@ Section "Uninstall"
   Delete "$DESKTOP\${APPNAME}.lnk"
   Delete "$SMPROGRAMS\${OLDNAME}.lnk"
   Delete "$DESKTOP\${OLDNAME}.lnk"
-  RMDir /r "$INSTDIR"
+  ; Safety check: only remove $INSTDIR if it actually contains our program executable.
+  ${If} ${FileExists} "$INSTDIR\${EXE}"
+    Delete "$INSTDIR\${EXE}"
+    Delete "$INSTDIR\Uninstall.exe"
+    Delete "$INSTDIR\*.dll"
+    Delete "$INSTDIR\*.json"
+    Delete "$INSTDIR\*.pdb"
+    RMDir /r "$INSTDIR\LatoFont"
+    RMDir /r "$INSTDIR\runtimes"
+    RMDir "$INSTDIR"
+  ${EndIf}
   DeleteRegKey HKCU "${UNINSTKEY}"
   MessageBox MB_OK "${APPNAME} was removed. Your data (database, files and backups) was kept."
 SectionEnd

@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 
 namespace HandyPaperForces.Data;
 
@@ -17,8 +19,21 @@ public static class AppConfig
     private static string ConfigDir => TestRoot ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HandyPaperForces");
 
+    /// <summary>Per-machine local state directory (never shared over SMB). Used for staged restores and DPAPI tokens.</summary>
+    public static string LocalStateDir
+    {
+        get
+        {
+            var dir = TestRoot ??
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HandyPaperForces");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+    }
+
     private static string ConfigFile => Path.Combine(ConfigDir, "datalocation.txt");
-    private static string RememberedUserFile => Path.Combine(ConfigDir, "remembered-user.txt");
+    private static string LegacyRememberedUserFile => Path.Combine(ConfigDir, "remembered-user.txt");
+    private static string RememberedSessionFile => Path.Combine(LocalStateDir, "remembered-session.dat");
 
     public static string? GetCustomDataRoot()
     {
@@ -62,29 +77,93 @@ public static class AppConfig
         if (File.Exists(ConfigFile)) File.Delete(ConfigFile);
     }
 
-    /// <summary>"Keep me logged in": the Id of the user to sign in as automatically on the next
-    /// launch, skipping the login screen entirely. Cleared on Sign out, or if "Remember me"
-    /// wasn't checked at login.</summary>
-    public static int? GetRememberedUserId()
+    /// <summary>"Keep me logged in": reads the DPAPI-encrypted session token for the current Windows user.
+    /// Any legacy plaintext remembered-user.txt file is removed and never trusted.</summary>
+    public static string? GetRememberedSessionToken()
     {
+        // Always discard legacy insecure plaintext user-ID file if present.
+        try { if (File.Exists(LegacyRememberedUserFile)) File.Delete(LegacyRememberedUserFile); } catch { }
         try
         {
-            if (File.Exists(RememberedUserFile) && int.TryParse(File.ReadAllText(RememberedUserFile).Trim(), out var id))
-                return id;
+            if (!File.Exists(RememberedSessionFile)) return null;
+            var raw = File.ReadAllBytes(RememberedSessionFile);
+            if (raw.Length == 0) return null;
+            var plain = OperatingSystem.IsWindows() ? DpapiUnprotect(raw) : raw;
+            if (plain == null || plain.Length == 0) return null;
+            var token = Encoding.UTF8.GetString(plain).Trim();
+            return string.IsNullOrWhiteSpace(token) ? null : token;
         }
-        catch { /* treat as not remembered */ }
-        return null;
+        catch { return null; }
     }
 
-    public static void SetRememberedUserId(int id)
+    /// <summary>Stores a random session token encrypted with Windows DPAPI (CurrentUser scope).</summary>
+    public static void SetRememberedSessionToken(string token)
     {
-        Directory.CreateDirectory(ConfigDir);
-        File.WriteAllText(RememberedUserFile, id.ToString());
+        try { if (File.Exists(LegacyRememberedUserFile)) File.Delete(LegacyRememberedUserFile); } catch { }
+        var bytes = Encoding.UTF8.GetBytes(token);
+        var data = OperatingSystem.IsWindows() ? DpapiProtect(bytes) : bytes;
+        if (data == null) return;
+        File.WriteAllBytes(RememberedSessionFile, data);
     }
 
+    /// <summary>Removes the remembered session token (and any legacy file).</summary>
     public static void ClearRememberedUser()
     {
-        try { if (File.Exists(RememberedUserFile)) File.Delete(RememberedUserFile); } catch { /* best-effort */ }
+        try { if (File.Exists(RememberedSessionFile)) File.Delete(RememberedSessionFile); } catch { /* best-effort */ }
+        try { if (File.Exists(LegacyRememberedUserFile)) File.Delete(LegacyRememberedUserFile); } catch { /* best-effort */ }
+    }
+
+    // ---- Windows DPAPI (crypt32.dll) so remembered tokens are bound to the local Windows user ----
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DataBlob { public int cbData; public IntPtr pbData; }
+
+    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool CryptProtectData(ref DataBlob pDataIn, string? szDataDescr, IntPtr pOptionalEntropy,
+        IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, out DataBlob pDataOut);
+
+    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool CryptUnprotectData(ref DataBlob pDataIn, IntPtr ppszDataDescr, IntPtr pOptionalEntropy,
+        IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, out DataBlob pDataOut);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr LocalFree(IntPtr hMem);
+
+    private static byte[]? DpapiProtect(byte[] plain)
+    {
+        var inBlob = new DataBlob { cbData = plain.Length, pbData = Marshal.AllocHGlobal(plain.Length) };
+        try
+        {
+            Marshal.Copy(plain, 0, inBlob.pbData, plain.Length);
+            if (!CryptProtectData(ref inBlob, "MettleShopManagerSession", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, out var outBlob))
+                return null;
+            try
+            {
+                var result = new byte[outBlob.cbData];
+                Marshal.Copy(outBlob.pbData, result, 0, outBlob.cbData);
+                return result;
+            }
+            finally { if (outBlob.pbData != IntPtr.Zero) LocalFree(outBlob.pbData); }
+        }
+        finally { Marshal.FreeHGlobal(inBlob.pbData); }
+    }
+
+    private static byte[]? DpapiUnprotect(byte[] cipher)
+    {
+        var inBlob = new DataBlob { cbData = cipher.Length, pbData = Marshal.AllocHGlobal(cipher.Length) };
+        try
+        {
+            Marshal.Copy(cipher, 0, inBlob.pbData, cipher.Length);
+            if (!CryptUnprotectData(ref inBlob, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, out var outBlob))
+                return null;
+            try
+            {
+                var result = new byte[outBlob.cbData];
+                Marshal.Copy(outBlob.pbData, result, 0, outBlob.cbData);
+                return result;
+            }
+            finally { if (outBlob.pbData != IntPtr.Zero) LocalFree(outBlob.pbData); }
+        }
+        finally { Marshal.FreeHGlobal(inBlob.pbData); }
     }
 
     // ---- Per-computer preferences (theme, auto-lock) ----

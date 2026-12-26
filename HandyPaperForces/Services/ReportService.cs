@@ -55,7 +55,6 @@ public class ReportDef
 
     public string ToCsv()
     {
-        static string Q(string s) => s.Contains(',') || s.Contains('"') || s.Contains('\n') ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
         string Raw(object? v, int i) => v switch
         {
             null => "",
@@ -64,10 +63,10 @@ public class ReportDef
             _ => v.ToString() ?? "",
         };
         var sb = new StringBuilder();
-        sb.AppendLine(string.Join(",", Head.Select(Q)));
-        foreach (var r in Rows) sb.AppendLine(string.Join(",", r.Select((v, i) => Q(Raw(v, i)))));
+        sb.AppendLine(string.Join(",", Head.Select(CsvWriter.Field)));
+        foreach (var r in Rows) sb.AppendLine(string.Join(",", r.Select((v, i) => CsvWriter.Field(Raw(v, i)))));
         var t = Totals();
-        if (t != null) sb.AppendLine(string.Join(",", t.Select((v, i) => Q(Raw(v, i)))));
+        if (t != null) sb.AppendLine(string.Join(",", t.Select((v, i) => CsvWriter.Field(Raw(v, i)))));
         return sb.ToString();
     }
 }
@@ -89,12 +88,12 @@ public static class ReportService
             Pay = f.Payroll(year, m), Tax = f.TaxInvoiced(year, m), TaxPaid = f.TaxCollected(year, m),
         }).Select(x => new { x.Label, x.Issued, x.Paid, x.Spent, x.Pay, Net = x.Paid - x.Spent - x.Pay, x.Tax, x.TaxPaid }).ToList();
 
-        var invs = f.Invoices.Where(d => InY(d.Date)).OrderBy(d => d.Date).ThenBy(d => d.Number).ToList();
-        var pays = f.Invoices.SelectMany(d => d.Payments.Select(p => (p, d))).Where(x => InY(x.p.Date)).OrderBy(x => x.p.Date).ToList();
+        var invs = f.Invoices.Where(d => !FinanceData.IsVoidOrCancelled(d) && InY(d.Date)).OrderBy(d => d.Date).ThenBy(d => d.Number).ToList();
+        var pays = f.Invoices.Where(d => !FinanceData.IsVoidOrCancelled(d)).SelectMany(d => d.Payments.Select(p => (p, d))).Where(x => FinanceData.IsCashPayment(x.p) && InY(x.p.Date)).OrderBy(x => x.p.Date).ToList();
         var exs = f.Expenses.Where(e => InY(e.Date)).OrderBy(e => e.Date).ToList();
         var invNum = f.Invoices.ToDictionary(d => d.Id, d => d.Number);
         var miles = f.Mileage.Where(m => InY(m.Date)).OrderBy(m => m.Date).ToList();
-        var runs = f.PayrollRuns.Where(r => InY(r.RunDate)).OrderBy(r => r.RunDate).ToList();
+        var runs = f.PayrollRuns.Where(r => r.Status == "Finalized" && InY(r.RunDate)).OrderBy(r => r.RunDate).ToList();
         var thr = year >= 2026 ? 2000m : 600m;
         var vendors1099 = db.Vendors.Where(v => v.Is1099Subcontractor).Select(v => v.Id).ToHashSet();
         var subs = exs.Where(e => e.Category is "Subcontractors" or "Subcontractor" || (e.VendorId is int vid && vendors1099.Contains(vid)))
@@ -195,6 +194,7 @@ public static class ReportService
                     totals == null || r.Rows.Count == 0 ? null : Enumerable.Range(0, r.Head.Length).Select(i => r.Display(totals[i], i)).ToArray());
                 if (r.Rows.Count == 0) col.Item().Padding(13.5f).Text($"Nothing recorded for {year}.");
             });
+            Paper.Footer(page, co);
         })).GeneratePdfSafely(path);
         return path;
     }

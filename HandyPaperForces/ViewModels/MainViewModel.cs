@@ -73,9 +73,40 @@ public class MainViewModel : ViewModelBase
     }
 
     private string _activeNav = "dashboard";
-    public string ActiveNav { get => _activeNav; set { _activePage = value; Set(ref _activeNav, SectionOf.TryGetValue(value, out var sec) ? sec : value); } }
+    public string ActiveNav
+    {
+        get => _activeNav;
+        set
+        {
+            _activePage = value;
+            Set(ref _activeNav, SectionOf.TryGetValue(value, out var sec) ? sec : value);
+            OnPropertyChanged(nameof(CurrentBreadcrumb));
+        }
+    }
     /// <summary>The page itself ("invoices"); ActiveNav holds its sidebar section ("sales").</summary>
     private string _activePage = "dashboard";
+
+    private static readonly System.Collections.Generic.Dictionary<string, string> SectionTitles = new()
+    {
+        ["dashboard"] = "Dashboard", ["sales"] = "Sales & Clients", ["jobs"] = "Projects & Work",
+        ["purchasing"] = "Purchasing & Inventory", ["manufacturing"] = "Manufacturing",
+        ["financial"] = "Financial", ["team"] = "Team", ["settings"] = "Settings", ["search"] = "Search",
+    };
+
+    public string CurrentBreadcrumb
+    {
+        get
+        {
+            if (_activePage == "dashboard") return "Dashboard";
+            if (_activePage == "search") return "Global Search";
+            if (SectionTitles.TryGetValue(_activePage, out var secTitle)) return secTitle;
+            var pageTitle = PageAccess.All.FirstOrDefault(p => p.Key == _activePage)?.Title
+                ?? (_activePage == "users" ? "Users" : _activePage == "roles" ? "Roles" : _activePage);
+            return SectionOf.TryGetValue(_activePage, out var sec) && SectionTitles.TryGetValue(sec, out var parent)
+                ? $"{parent}  ›  {pageTitle}"
+                : pageTitle;
+        }
+    }
 
     /// <summary>Every page belongs to one sidebar section; the sidebar only shows sections.</summary>
     private static readonly System.Collections.Generic.Dictionary<string, string> SectionOf = new()
@@ -154,8 +185,8 @@ public class MainViewModel : ViewModelBase
                 new HubItem("Data & Backup", "Back up, restore and trash.", ShowDataSettingsCommand, AdminOnly: true),
                 new HubItem("Generate due recurring", "Create any repeating invoices that are due.", RunRecurringCommand, Page: "invoices"),
                 new HubItem("About", "Version, data folder and backup folder.", new RelayCommand(() => DiagnosticsService.About(Application.Current.MainWindow))),
-                new HubItem("Export diagnostics", "Save a troubleshooting file: version, folders, record counts and the recent error log.", new RelayCommand(() => DiagnosticsService.Export(Application.Current.MainWindow))),
-                new HubItem("Open logs folder", "Show the error log in File Explorer.", new RelayCommand(DiagnosticsService.OpenLogsFolder)),
+                new HubItem("Export diagnostics", "Save a troubleshooting file: version, folders, record counts and the recent error log.", new RelayCommand(() => DiagnosticsService.Export(Application.Current.MainWindow)), AdminOnly: true),
+                new HubItem("Open logs folder", "Show the error log in File Explorer.", new RelayCommand(DiagnosticsService.OpenLogsFolder), AdminOnly: true),
             }),
             _ => ("", "", System.Array.Empty<HubItem>()),
         };
@@ -224,7 +255,9 @@ public class MainViewModel : ViewModelBase
     public bool CanTimeClock => PageAccess.CanOpen("timeclock");
     public string LoggedInAs => CurrentSession.CurrentUser == null ? "" : $"Logged in as {CurrentSession.CurrentUser.Username}";
 
-    private string _companyName = "Handy Force LLC";
+    public string AppTitle => $"Mettle Shop Manager v{UpdateService.CurrentVersion}";
+    public string AppVersionBadge => $"v{UpdateService.CurrentVersion}";
+    private string _companyName = "Mettle Shop Manager";
     public string CompanyName { get => _companyName; set => Set(ref _companyName, value); }
 
     public RelayCommand SignOutCommand { get; }
@@ -261,7 +294,6 @@ public class MainViewModel : ViewModelBase
     public RelayCommand ShowStockCommand { get; }
     public RelayCommand BackCommand { get; }
     public RelayCommand ForwardCommand { get; }
-    public RelayCommand ShowFinanceOverviewCommand { get; }
     public RelayCommand ShowReportsCommand { get; }
     public RelayCommand ShowAssembliesCommand { get; }
     public RelayCommand ShowSystemTypesCommand { get; }
@@ -292,7 +324,15 @@ public class MainViewModel : ViewModelBase
     /// <summary>Rebuilds the page on screen so it shows what was just added.</summary>
     public void RefreshCurrent()
     {
-        if (_currentView is CategoryHubView || _currentView == null) return;
+        if (_currentView == null) return;
+        if (_currentView is CategoryHubView)
+        {
+            _goingBack = true;
+            try { ShowSection(ActiveNav); }
+            catch (System.Exception ex) { ErrorLog.Append(AppDbContext.DataFolder, "RefreshCurrent hub: " + ex.Message); }
+            finally { _goingBack = false; }
+            return;
+        }
         if (_currentView.GetType().GetConstructor(System.Type.EmptyTypes) is null)
         {
             if (_activePage == "invoices") { _goingBack = true; ShowInvoices(); _goingBack = false; }
@@ -300,7 +340,7 @@ public class MainViewModel : ViewModelBase
             return;
         }
         try { _goingBack = true; CurrentView = System.Activator.CreateInstance(_currentView.GetType()); }
-        catch { }
+        catch (System.Exception ex) { ErrorLog.Append(AppDbContext.DataFolder, "RefreshCurrent: " + ex.Message); }
         finally { _goingBack = false; }
     }
 
@@ -342,28 +382,34 @@ public class MainViewModel : ViewModelBase
         ShowDashboardCommand = new RelayCommand(ShowDashboard);
         ShowSettingsCommand = new RelayCommand(ShowSettings);
         RunRecurringCommand = new RelayCommand(RunRecurring);
-        ShowSystemTypesCommand = new RelayCommand(() => { ActiveNav = "systemtypes"; CurrentView = new SystemTypesView(); });
-        ShowAssembliesCommand = new RelayCommand(() => { ActiveNav = "assemblies"; CurrentView = new AssembliesView(); });
-        ShowFinanceOverviewCommand = new RelayCommand(() => { ActiveNav = "financeoverview"; CurrentView = new FinancialOverviewView(); });
-        ShowReportsCommand = new RelayCommand(() => { ActiveNav = "reports"; CurrentView = new ReportsView(); });
+        ShowSystemTypesCommand = new RelayCommand(() => Navigate("systemtypes", () => new SystemTypesView()));
+        ShowAssembliesCommand = new RelayCommand(() => Navigate("assemblies", () => new AssembliesView()));
+        ShowReportsCommand = new RelayCommand(() => Navigate("reports", () => new ReportsView()));
         ShowSectionCommand = new RelayCommand(o => ShowSection(o));
-        ShowStockCommand = new RelayCommand(() => { ActiveNav = "stock"; CurrentView = new StockView(); });
+        ShowStockCommand = new RelayCommand(() => Navigate("stock", () => new StockView()));
         BackCommand = new RelayCommand(GoBack, () => _history.Count > 0);
         ForwardCommand = new RelayCommand(GoForward, () => _forward.Count > 0);
-        ShowScheduleCommand = new RelayCommand(() => { ActiveNav = "schedule"; CurrentView = new AllProjectsGanttView(); });
-        ShowCalendarCommand = new RelayCommand(() => { ActiveNav = "calendar"; CurrentView = new CalendarView(); });
-        ShowRfqsCommand = new RelayCommand(() => { ActiveNav = "rfqs"; CurrentView = new RfqsView(); });
-        ShowRfisCommand = new RelayCommand(() => { ActiveNav = "rfis"; CurrentView = new RfisView(); });
-        ShowReservationsCommand = new RelayCommand(() => { ActiveNav = "reservations"; CurrentView = new ReservationsView(); });
-        ShowDocumentsFolderCommand = new RelayCommand(() => { ActiveNav = "documents"; CurrentView = new DocumentsFolderView(); });
-        ShowRecurringCommand = new RelayCommand(() => { ActiveNav = "recurring"; CurrentView = new RecurringInvoicesView(); });
+        ShowScheduleCommand = new RelayCommand(() => Navigate("schedule", () => new AllProjectsGanttView()));
+        ShowCalendarCommand = new RelayCommand(() => Navigate("calendar", () => new CalendarView()));
+        ShowRfqsCommand = new RelayCommand(() => Navigate("rfqs", () => new RfqsView()));
+        ShowRfisCommand = new RelayCommand(() => Navigate("rfis", () => new RfisView()));
+        ShowReservationsCommand = new RelayCommand(() => Navigate("reservations", () => new ReservationsView()));
+        ShowDocumentsFolderCommand = new RelayCommand(() => Navigate("documents", () => new DocumentsFolderView()));
+        ShowRecurringCommand = new RelayCommand(() => Navigate("recurring", () => new RecurringInvoicesView()));
         NewEstimateCommand = new RelayCommand(() => { if (Gate("estimates")) OpenAndRefresh(new DocumentEditWindow(DocType.Estimate, null)); });
         NewInvoiceCommand = new RelayCommand(() => { if (Gate("invoices")) OpenAndRefresh(new DocumentEditWindow(DocType.Invoice, null)); });
         NewWorkOrderCommand = new RelayCommand(() => { if (Gate("workorders")) OpenAndRefresh(new WorkOrderEditWindow(null, null)); });
         NewProjectCommand = new RelayCommand(() => { if (Gate("projects")) OpenAndRefresh(new ProjectEditWindow(null)); });
         NewClientCommand = new RelayCommand(() => { if (Gate("clients")) OpenAndRefresh(new ClientEditWindow(new Client())); });
-        NewEmployeeCommand = new RelayCommand(() => { if (Gate("employees")) OpenAndRefresh(new EmployeeEditWindow(new Employee())); });
+        NewEmployeeCommand = new RelayCommand(() => { if (CurrentSession.RequireAdmin("add an employee")) OpenAndRefresh(new EmployeeEditWindow(new Employee())); });
         ShowDashboard();
+    }
+
+    private void Navigate(string page, System.Func<object> buildView)
+    {
+        if (!Gate(page)) return;
+        ActiveNav = page;
+        CurrentView = buildView();
     }
 
     private void ShowDashboard()
@@ -374,34 +420,23 @@ public class MainViewModel : ViewModelBase
 
     private void ShowUsers()
     {
+        if (!CurrentSession.RequireAdmin("manage user accounts")) return;
         ActiveNav = "users";
         CurrentView = new UsersView();
     }
 
     private void ShowDataSettings()
     {
+        if (!CurrentSession.RequireAdmin("open Data & Backup settings")) return;
         var win = new SettingsWindow(SettingsWindow.DataTab) { Owner = Application.Current.MainWindow };
         win.ShowDialog();
     }
 
-    private void ShowJobProfit()
-    {
-        ActiveNav = "jobprofit";
-        CurrentView = new JobProfitView();
-    }
+    private void ShowJobProfit() => Navigate("jobprofit", () => new JobProfitView());
 
-    private void ShowAccountantReport()
-    {
-        ActiveNav = "accountantreport";
-        CurrentView = new AccountantReportView();
-    }
+    private void ShowAccountantReport() => Navigate("accountantreport", () => new AccountantReportView());
 
-    private void ShowGlobalSearch()
-    {
-        if (!Gate("search")) return;
-        ActiveNav = "search";
-        CurrentView = new GlobalSearchView();
-    }
+    private void ShowGlobalSearch() => Navigate("search", () => new GlobalSearchView());
 
     /// <summary>True if the role may open this page; otherwise says so.</summary>
     private static bool Gate(string page)
@@ -422,11 +457,16 @@ public class MainViewModel : ViewModelBase
             var co = db.Companies.FirstOrDefault();
             if (co != null && !string.IsNullOrWhiteSpace(co.Name)) CompanyName = co.Name;
         }
-        catch { }
+        catch (System.Exception ex) { ErrorLog.Append(AppDbContext.DataFolder, "Reload company name: " + ex.Message); }
     }
 
     private void RunRecurring()
     {
+        if (!PageAccess.CanOpen("invoices") && !PageAccess.CanOpen("recurring"))
+        {
+            MessageBox.Show("Your role doesn't include Invoices or Recurring invoices.", "No access", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         var created = RecurringInvoiceService.GenerateDueInvoices();
         MessageBox.Show(
             created == 0
@@ -440,136 +480,62 @@ public class MainViewModel : ViewModelBase
         if (_activePage == "invoices") ShowInvoices();
     }
 
-    private void ShowClients()
-    {
-        ActiveNav = "clients";
-        CurrentView = new ClientsView();
-    }
-
-    private void ShowInvoices()
-    {
-        ActiveNav = "invoices";
-        CurrentView = new DocumentListView(DocType.Invoice);
-    }
-
-    private void ShowEstimates()
-    {
-        ActiveNav = "estimates";
-        CurrentView = new DocumentListView(DocType.Estimate);
-    }
-
-    private void ShowWorkOrders()
-    {
-        ActiveNav = "workorders";
-        CurrentView = new WorkOrdersView();
-    }
-
-    private void ShowProjects()
-    {
-        ActiveNav = "projects";
-        CurrentView = new ProjectsView();
-    }
-
-    private void ShowVendors()
-    {
-        ActiveNav = "vendors";
-        CurrentView = new VendorsView();
-    }
-
-    private void ShowParts()
-    {
-        ActiveNav = "parts";
-        CurrentView = new PartsView();
-    }
-
-    private void ShowHouseParts()
-    {
-        ActiveNav = "houseparts";
-        CurrentView = new HousePartsView();
-    }
-
-    private void ShowPurchaseOrders()
-    {
-        ActiveNav = "purchaseorders";
-        CurrentView = new PurchaseOrdersView();
-    }
-
-    private void ShowComponents()
-    {
-        ActiveNav = "components";
-        CurrentView = new FabricationComponentsView();
-    }
-
-    private void ShowTimeEstimates()
-    {
-        ActiveNav = "timeestimates";
-        CurrentView = new TimeEstimatesView();
-    }
-
-    private void ShowExpenses()
-    {
-        ActiveNav = "expenses";
-        CurrentView = new ExpensesView();
-    }
-
-    private void ShowARAging()
-    {
-        ActiveNav = "araging";
-        CurrentView = new ARAgingView();
-    }
-
-    private void ShowReport1099()
-    {
-        ActiveNav = "report1099";
-        CurrentView = new Report1099View();
-    }
-
-    private void ShowEmployees()
-    {
-        ActiveNav = "employees";
-        CurrentView = new EmployeesView();
-    }
-
-    private void ShowTimeClock()
-    {
-        ActiveNav = "timeclock";
-        CurrentView = new TimeClockView();
-    }
-
-    private void ShowMileage()
-    {
-        ActiveNav = "mileage";
-        CurrentView = new MileageView();
-    }
-
-    private void ShowPayrollRuns()
-    {
-        ActiveNav = "payrollruns";
-        CurrentView = new PayrollRunsView();
-    }
+    private void ShowClients() => Navigate("clients", () => new ClientsView());
+    private void ShowInvoices() => Navigate("invoices", () => new DocumentListView(DocType.Invoice));
+    private void ShowEstimates() => Navigate("estimates", () => new DocumentListView(DocType.Estimate));
+    private void ShowWorkOrders() => Navigate("workorders", () => new WorkOrdersView());
+    private void ShowProjects() => Navigate("projects", () => new ProjectsView());
+    private void ShowVendors() => Navigate("vendors", () => new VendorsView());
+    private void ShowParts() => Navigate("parts", () => new PartsView());
+    private void ShowHouseParts() => Navigate("houseparts", () => new HousePartsView());
+    private void ShowPurchaseOrders() => Navigate("purchaseorders", () => new PurchaseOrdersView());
+    private void ShowComponents() => Navigate("components", () => new FabricationComponentsView());
+    private void ShowTimeEstimates() => Navigate("timeestimates", () => new TimeEstimatesView());
+    private void ShowExpenses() => Navigate("expenses", () => new ExpensesView());
+    private void ShowARAging() => Navigate("araging", () => new ARAgingView());
+    private void ShowReport1099() => Navigate("report1099", () => new Report1099View());
+    private void ShowEmployees() => Navigate("employees", () => new EmployeesView());
+    private void ShowTimeClock() => Navigate("timeclock", () => new TimeClockView());
+    private void ShowMileage() => Navigate("mileage", () => new MileageView());
+    private void ShowPayrollRuns() => Navigate("payrollruns", () => new PayrollRunsView());
 
     private void SignOut()
     {
         var current = Application.Current.MainWindow;
 
+        // Close all child windows before signing out so no previous user's editors remain open.
+        foreach (var w in Application.Current.Windows.OfType<Window>().Where(x => x != current).ToList())
+        {
+            UnsavedChangesGuard.ForceBypass(w);
+            try { w.Close(); } catch { }
+        }
+
+        SessionPresence.Stop();
         CurrentSession.CurrentUser = null;
-        AppConfig.ClearRememberedUser(); // signing out always forgets "keep me logged in"
+        AppDbContext.CurrentUserName = "";
+        LoginViewModel.RevokeCurrentRememberedSession(); // signing out always forgets "keep me logged in"
 
         // Don't leave the signed-out user's screen showing behind the sign-in window.
         current?.Hide();
         var login = new LoginWindow();
         if (login.ShowDialog() != true || login.LoggedInUser == null)
         {
+            if (current != null) UnsavedChangesGuard.ForceBypass(current);
             Application.Current.Shutdown();
             return;
         }
 
         CurrentSession.CurrentUser = login.LoggedInUser;
         AppDbContext.CurrentUserName = login.LoggedInUser.Username;
+        SessionPresence.Start(AppDbContext.CurrentUserName);
 
         var next = new MainWindow();
         Application.Current.MainWindow = next;
         next.Show();
-        current?.Close();
+        if (current != null)
+        {
+            UnsavedChangesGuard.ForceBypass(current);
+            current.Close();
+        }
     }
 }

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Mettle Shop Manager - Log in" Width="420" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BgBrush}">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -16,7 +16,7 @@
         <Image Grid.Row="0" x:Name="BrandLogo" Height="64" HorizontalAlignment="Left" Margin="0,0,0,12" RenderOptions.BitmapScalingMode="HighQuality"/>
 
         <TextBlock Grid.Row="1" Text="" Visibility="Collapsed"/>
-        <TextBlock Grid.Row="2" x:Name="SubtitleText" Text="Log in" FontSize="13" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,16"/>
+        <TextBlock Grid.Row="2" x:Name="SubtitleText" Text="Log in" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,16"/>
 
         <StackPanel Grid.Row="3">
             <Label Content="Username"/>
@@ -33,9 +33,9 @@
 
         <DockPanel Grid.Row="4" LastChildFill="False">
             <Button x:Name="ForgotButton" DockPanel.Dock="Left" Content="Forgot password?" Click="Forgot_Click"
-                    Background="Transparent" BorderThickness="0" Foreground="{StaticResource BrandBrush}" Padding="0,8"/>
+                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BrandBrush}" Padding="0,8"/>
             <Button x:Name="JoinButton" DockPanel.Dock="Left" Content="Use our company's shared data..." Click="Join_Click" Visibility="Collapsed"
-                    Background="Transparent" BorderThickness="0" Foreground="{StaticResource BrandBrush}" Padding="0,8"
+                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BrandBrush}" Padding="0,8"
                     ToolTip="Your company already uses Mettle Shop Manager: pick the shared data folder (on the network drive) instead of starting new"/>
             <Button DockPanel.Dock="Right" x:Name="ActionButton" Content="Log in" Margin="0"
                     Style="{StaticResource AccentButton}" Click="Action_Click" IsDefault="True"/>

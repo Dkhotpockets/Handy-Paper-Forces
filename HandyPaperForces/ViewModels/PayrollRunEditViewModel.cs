@@ -91,36 +91,59 @@ public class PayrollRunEditViewModel : ViewModelBase
         Items.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(TotalGrossPay)); OnPropertyChanged(nameof(TotalsText)); };
     }
 
+    /// <summary>Splits time entries into regular vs. overtime hours per 7-day workweek (FLSA: >40h per workweek, not per whole biweekly period).</summary>
+    public static (decimal Regular, decimal Overtime) SplitWeeklyHours(System.Collections.Generic.IEnumerable<(DateTime Date, decimal Hours)> entries, DateTime periodStart)
+    {
+        decimal reg = 0m, ot = 0m;
+        var origin = periodStart.Date;
+        foreach (var week in entries.GroupBy(e => (int)Math.Floor((e.Date.Date - origin).TotalDays / 7.0)))
+        {
+            var weekHours = week.Sum(x => x.Hours);
+            if (weekHours <= 0) continue;
+            reg += Math.Min(weekHours, 40m);
+            ot += Math.Max(weekHours - 40m, 0m);
+        }
+        return (Math.Round(reg, 2, MidpointRounding.AwayFromZero), Math.Round(ot, 2, MidpointRounding.AwayFromZero));
+    }
+
     /// <summary>
     /// Pulls hours from the Time Clock and reimbursement from Mileage for every active employee
-    /// within the period and (re)builds the line items. Simplification: overtime is whatever's
-    /// over 40 hours for the WHOLE period, not computed per individual week -- reasonable for a
-    /// weekly or biweekly pay period, which covers the common cases.
+    /// within the period and (re)builds the line items, computing overtime per 7-day workweek.
     /// </summary>
     private void GenerateFromTimeClock()
     {
         using var db = new AppDbContext();
+        var start = PeriodStart.Date;
+        var end = PeriodEnd.Date;
+        var overlap = db.PayrollRuns.Where(r => (_id == null || r.Id != _id) && r.PeriodStart <= end && r.PeriodEnd >= start).FirstOrDefault();
+        if (overlap != null && System.Windows.MessageBox.Show(
+                $"Another payroll run ({overlap.PeriodStart:d} - {overlap.PeriodEnd:d}, {overlap.Status}) overlaps these dates.\n\n" +
+                "Generating again could pay the same hours or mileage twice. Continue anyway?",
+                "Overlapping payroll run", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No) != System.Windows.MessageBoxResult.Yes)
+            return;
+
         var employees = db.Employees.Where(e => e.Active).OrderBy(e => e.Name).ToList();
 
         Items.Clear();
         foreach (var emp in employees)
         {
-            var hours = db.TimeClockEntries
+            var empEntries = db.TimeClockEntries
                 .Where(t => t.EmployeeId == emp.Id && (t.ClockOut != null || t.ManualHours != null)
-                            && t.ClockIn.Date >= PeriodStart.Date && t.ClockIn.Date <= PeriodEnd.Date)
+                            && t.ClockIn >= start && t.ClockIn < end.AddDays(1))
                 .AsEnumerable()
-                .Sum(t => t.Hours);
+                .Select(t => (t.ClockIn.Date, t.Hours))
+                .ToList();
+            var hours = empEntries.Sum(x => x.Hours);
 
             var mileage = db.MileageEntries
-                .Where(m => m.EmployeeId == emp.Id && m.Date >= PeriodStart.Date && m.Date <= PeriodEnd.Date)
+                .Where(m => m.EmployeeId == emp.Id && m.Date >= start && m.Date < end.AddDays(1))
                 .AsEnumerable()
                 .Sum(m => m.Reimbursement);
 
             var salaried = emp.PayType == "Salary" && emp.SalaryPerPeriod > 0;
             if (hours == 0 && mileage == 0 && !salaried) continue;
 
-            decimal regular = Math.Min(hours, 40m);
-            decimal overtime = Math.Max(hours - 40m, 0m);
+            var (regular, overtime) = SplitWeeklyHours(empEntries, start);
 
             var item = new PayrollRunItemEditViewModel
             {
@@ -130,12 +153,13 @@ public class PayrollRunEditViewModel : ViewModelBase
                 RegularHours = salaried ? 0 : regular,
                 OvertimeHours = salaried ? 0 : overtime,
                 FlatPay = salaried ? emp.SalaryPerPeriod : 0,
-                MileageReimbursement = mileage
+                MileageReimbursement = Math.Round(mileage, 2, MidpointRounding.AwayFromZero)
             };
             item.PropertyChanged += (_, _) => { OnPropertyChanged(nameof(TotalGrossPay)); OnPropertyChanged(nameof(TotalsText)); };
             Items.Add(item);
         }
-        { OnPropertyChanged(nameof(TotalGrossPay)); OnPropertyChanged(nameof(TotalsText)); }
+        OnPropertyChanged(nameof(TotalGrossPay));
+        OnPropertyChanged(nameof(TotalsText));
     }
 
     private void Reopen()
@@ -205,10 +229,8 @@ public class PayrollRunEditViewModel : ViewModelBase
 
         GenerateCommand.RaiseCanExecuteChanged();
         FinalizeCommand.RaiseCanExecuteChanged();
-        OnPropertyChanged(nameof(IsSaved));
-        VersionSaved(entity);
-        FinalizeCommand.RaiseCanExecuteChanged();
         ReopenCommand.RaiseCanExecuteChanged();
+        OnPropertyChanged(nameof(IsSaved));
         return true;
     }
 }

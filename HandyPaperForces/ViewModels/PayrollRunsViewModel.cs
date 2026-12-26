@@ -3,6 +3,7 @@ using System.Linq;
 using System.Windows;
 using HandyPaperForces.Data;
 using HandyPaperForces.Models;
+using HandyPaperForces.Services;
 using HandyPaperForces.Views;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,7 +57,7 @@ public class PayrollRunsViewModel : ViewModelBase
 
     private void Delete()
     {
-        if (Selected == null) return;
+        if (Selected == null || !PageAccess.Require("payrollruns")) return;
         if (Selected.Status == "Finalized")
         {
             MessageBox.Show("This payroll run is finalized, so it's locked. An Admin can open it and reopen it first if it really should be deleted.",
@@ -71,6 +72,13 @@ public class PayrollRunsViewModel : ViewModelBase
         var entity = db.PayrollRuns.Find(Selected.Id);
         if (entity != null)
         {
+            if (entity.Status == "Finalized")
+            {
+                MessageBox.Show("This payroll run was finalized on another PC, so it can't be deleted.",
+                    "Payroll run locked", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Reload();
+                return;
+            }
             db.PayrollRuns.Remove(entity);
             db.SaveChanges();
         }

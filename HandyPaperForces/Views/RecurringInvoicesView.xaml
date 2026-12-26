@@ -9,8 +9,8 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="Recurring invoices" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}" Margin="0,0,0,4"/>
-        <TextBlock Grid.Row="1" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
+        <TextBlock Grid.Row="0" Text="Recurring invoices" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,4"/>
+        <TextBlock Grid.Row="1" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
                    Text="A draft invoice is created automatically when the next date arrives (checked each time the program opens, or with Generate due now). Pick a row to change how often it repeats, its next date, or to stop it."/>
         <WrapPanel Grid.Row="2"  Margin="0,0,0,12">
             <Button Content="Open invoice" Click="Open_Click"/>
@@ -29,15 +29,15 @@
                 <DataGridTextColumn Header="DRAFTS MADE" Binding="{Binding Made}" Width="0.8*"/>
             </DataGrid.Columns>
         </DataGrid>
-        <Border Grid.Row="4" Margin="0,12,0,0" Padding="14" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6"
+        <Border Grid.Row="4" Margin="0,12,0,0" Padding="14" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="6"
                 x:Name="EditPanel" IsEnabled="False">
             <StackPanel Orientation="Horizontal">
                 <StackPanel Margin="0,0,16,0">
-                    <TextBlock Text="Repeat every" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock Text="Repeat every" Foreground="{DynamicResource MutedBrush}"/>
                     <ComboBox x:Name="FreqBox" Width="160"/>
                 </StackPanel>
                 <StackPanel Margin="0,0,16,0">
-                    <TextBlock Text="Next draft on" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock Text="Next draft on" Foreground="{DynamicResource MutedBrush}"/>
                     <DatePicker x:Name="NextBox" Width="150"/>
                 </StackPanel>
                 <CheckBox x:Name="ActiveBox" Content="Active" VerticalAlignment="Bottom" Margin="0,0,16,6"/>

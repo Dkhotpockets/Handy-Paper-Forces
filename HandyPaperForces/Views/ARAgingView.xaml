@@ -11,12 +11,12 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" Text="Accounts Receivable Aging" FontSize="22" FontWeight="Bold"
-                   Foreground="{StaticResource DarkBrush}" Margin="0,0,0,4"/>
+                   Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,4"/>
         <TextBlock Grid.Row="1" Text="{Binding GrandTotal, StringFormat=Total outstanding: {0:C}}" FontSize="14"
-                   Foreground="{StaticResource AccentBrush}" FontWeight="Bold" Margin="0,0,0,12"/>
+                   Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" Margin="0,0,0,12"/>
 
         <DataGrid Grid.Row="2" x:Name="BucketGrid" ItemsSource="{Binding Buckets}" AutoGenerateColumns="False" IsReadOnly="True"
-                  CanUserAddRows="False" Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                  CanUserAddRows="False" Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column"
                   MaxHeight="150" Margin="0,0,0,12">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Aging bucket" Binding="{Binding Label}" Width="1.4*"/>
@@ -34,7 +34,7 @@
 
         <DataGrid Grid.Row="4" x:Name="InvoiceGrid" ItemsSource="{Binding Invoices}" SelectedItem="{Binding Selected}"
                   AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                  Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+                  Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Invoice #" Binding="{Binding Number}" Width="0.7*"/>
                 <DataGridTextColumn Header="Customer" Binding="{Binding CustomerName}" Width="1.4*"/>

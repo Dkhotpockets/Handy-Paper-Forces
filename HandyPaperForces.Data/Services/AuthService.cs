@@ -13,9 +13,28 @@ public static class AuthService
     private const int HashSize = 32;
 
     public const int MinPasswordLength = 8;
+    public const int MaxPasswordLength = 1024;
 
     /// <summary>Failed sign-ins (or recovery-key tries) allowed before a lockout starts.</summary>
     public const int MaxFailures = 5;
+
+    // Precomputed dummy PBKDF2 hash used to equalize login timing when a username does not exist or is inactive.
+    private static readonly Lazy<string> DummyHash = new(() => HashPassword("mettle-dummy-timing-equalizer"));
+
+    /// <summary>Runs a full PBKDF2 check against a dummy hash so unknown/inactive logins take the same time as real ones.</summary>
+    public static void VerifyDummy(string? password)
+    {
+        var pw = password ?? "";
+        if (pw.Length > MaxPasswordLength) pw = pw[..MaxPasswordLength];
+        VerifyPassword(pw, DummyHash.Value);
+    }
+
+    /// <summary>Generates a cryptographically random URL-safe session token (256 bits of entropy).</summary>
+    public static string CreateSessionToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+
+    /// <summary>SHA-256 hex digest of a session token (stored in SQLite so raw tokens are never in the DB).</summary>
+    public static string HashToken(string token)
+        => Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token ?? ""))).ToLowerInvariant();
 
     /// <summary>Hashes a password with a random salt using PBKDF2. Stored as "{iterations}.{salt}.{hash}" (base64).</summary>
     public static string HashPassword(string password)
@@ -29,6 +48,7 @@ public static class AuthService
     {
         try
         {
+            if (password == null || password.Length > MaxPasswordLength) return false;
             var parts = stored.Split('.');
             if (parts.Length != 3) return false;
 
@@ -58,6 +78,8 @@ public static class AuthService
     {
         if (string.IsNullOrEmpty(password) || password.Length < MinPasswordLength)
             return $"Password must be at least {MinPasswordLength} characters.";
+        if (password.Length > MaxPasswordLength)
+            return $"Password must be {MaxPasswordLength} characters or fewer.";
         if (string.IsNullOrWhiteSpace(password))
             return "Password can't be only spaces.";
         return null;
@@ -82,7 +104,7 @@ public static class AuthService
 
     // Usernames that don't exist get the same counting and lockout as real ones (kept in
     // memory only), so the login screen doesn't reveal which usernames are real.
-    private static readonly Dictionary<string, (int Fails, DateTime? Until)> _unknown = new();
+    private static readonly Dictionary<string, (int Fails, DateTime? Until)> _unknown = new(StringComparer.OrdinalIgnoreCase);
 
     public static DateTime? UnknownUserLockedUntil(string name, DateTime now)
     {

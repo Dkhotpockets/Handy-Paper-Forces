@@ -52,7 +52,8 @@ public class PayrollRunItemEditViewModel : ViewModelBase
         set { if (Set(ref _withholdingPct, value)) { OnPropertyChanged(nameof(Withheld)); OnPropertyChanged(nameof(NetPay)); } }
     }
 
-    public decimal GrossPay => RegularHours * HourlyRate + OvertimeHours * HourlyRate * 1.5m + FlatPay + MileageReimbursement;
-    public decimal Withheld => System.Math.Round(GrossPay * WithholdingPct / 100m, 2, System.MidpointRounding.AwayFromZero);
+    public decimal TaxablePay => System.Math.Round(RegularHours * HourlyRate + OvertimeHours * HourlyRate * 1.5m + FlatPay, 2, System.MidpointRounding.AwayFromZero);
+    public decimal GrossPay => TaxablePay + System.Math.Round(MileageReimbursement, 2, System.MidpointRounding.AwayFromZero);
+    public decimal Withheld => System.Math.Round(TaxablePay * WithholdingPct / 100m, 2, System.MidpointRounding.AwayFromZero);
     public decimal NetPay => GrossPay - Withheld;
 }

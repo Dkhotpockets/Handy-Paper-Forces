@@ -69,7 +69,7 @@ public class Document : IVersioned
         ("No Tax", 0m), ("NYS Tax", 4m), ("Suffolk Tax", 4.75m), ("NYS + Suffolk Taxes", 8.75m),
     };
 
-    public bool IsOverdue => Type == DocType.Invoice && Balance > 0 && EffectiveDue < DateTime.Today;
+    public bool IsOverdue => Type == DocType.Invoice && Status is not ("Draft" or "Void" or "Cancelled") && Balance > 0 && EffectiveDue < DateTime.Today;
     /// <summary>No due date counts as due 30 days after the invoice date (old app's rule).</summary>
     public DateTime EffectiveDue => Due ?? Date.AddDays(30);
 

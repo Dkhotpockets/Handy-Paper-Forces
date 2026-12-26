@@ -33,7 +33,7 @@ public static class ScheduleCascadeService
         // Root tasks are already "resolved" as-is.
         // A finished task no longer holds back the tasks after it.
         var preds = tasks.ToDictionary(t => t.Id, t => t.Dependencies()
-            .Where(d => byId.ContainsKey(d.TaskId) && byId[d.TaskId].PercentComplete < 100 && byId[d.TaskId].Status != "Done").ToList());
+            .Where(d => byId.ContainsKey(d.TaskId) && !ShopScheduler.IsFinished(byId[d.TaskId])).ToList());
         foreach (var t in tasks.Where(t => preds[t.Id].Count == 0))
             resolved.Add(t.Id);
 

@@ -8,8 +8,8 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="RFIs" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}" Margin="0,0,0,4"/>
-        <TextBlock Grid.Row="1" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
+        <TextBlock Grid.Row="0" Text="RFIs" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,4"/>
+        <TextBlock Grid.Row="1" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
                    Text="Requests for information: questions sent to the owner, designer or inspector, with their answers and any cost or schedule impact. Open RFIs past their due date are flagged OVERDUE."/>
         <WrapPanel Grid.Row="2"  Margin="0,0,0,12">
             <Button Content="+ RFI" Style="{StaticResource AccentButton}" Command="{Binding NewCommand}"/>

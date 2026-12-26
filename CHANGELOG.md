@@ -1,6 +1,45 @@
 # Changelog
 
-All notable changes to Handy Paper Forces. Newest first. This program is still in **beta**.
+All notable changes to **Mettle Shop Manager** (formerly Handy Paper Forces). Newest first. This program is still in **beta**.
+
+---
+
+## v0.40.0-beta — 2026-12-26
+
+### Security, privacy & multi-PC data integrity
+- **Encrypted "Keep me logged in" sessions (DPAPI + `UserSessions` table):** Replaced the plaintext `remembered-user.txt` user-ID file with a 256-bit random session token stored hashed (SHA-256) in SQLite (`UserSessions`, new EF Core migration) and encrypted per Windows user via DPAPI (`%LOCALAPPDATA%\HandyPaperForces\remembered-session.dat`). Auto-lock and Sign out immediately revoke the token, and deactivated or locked accounts cannot resume.
+- **AES-256-GCM encryption for Vendor Tax IDs (SSN/EIN):** `Vendor.TaxId` is now encrypted at rest with AES-256-GCM (`PiiProtection`), with transparent reading of legacy plaintext values and `•••-••-1234` masking helpers.
+- **Defense-in-depth role access (RBAC):** Global Search, the Projects & Work `InHouseList`, `DocumentsFolderView`, `MainViewModel` navigation, `DashboardView` banner/card customization, `SettingsViewModel` updates, `DataSettingsViewModel`, `PayrollRunsViewModel` delete, and `DiagnosticsService` (`Export diagnostics` / `Open logs folder`) all enforce `PageAccess` / `CurrentSession.RequireAdmin` checks. Non-Admin `TimeClockViewModel` sessions are scoped to their own linked employee and hide labor costs unless authorized. `PageAccess` now refreshes its role/active cache every 30 seconds and never caches an empty set on transient DB errors.
+- **Auto-lock & Sign out hardening:** Locking hides full windows (including titles/taskbar previews), does not flash screen content on cancel, and force-closes dirty windows when switching users or signing out while restarting `SessionPresence`.
+- **Auth & recovery hardening:** Equalized login response timing for unknown/inactive usernames (`AuthService.VerifyDummy`), capped password length (`1024` chars) to prevent PBKDF2 UI freezes, required current-password verification in `LoginViewModel.ChangePassword`, wrapped `CreateFirstAdmin` in a write transaction, rotated recovery keys automatically on use (`RecoveryService.LastReplacementKey`), prevented silently reactivating deactivated admins via recovery key, and cleared `PasswordBox` fields after submit.
+- **Safer file opening, backups, restores & updates:**
+  - `SafeOpen` now resolves symlinks/junctions, restricts opens to `FilesFolder`/`PdfFolder`, trims trailing dots/spaces on extensions, blocks dangerous executable/script/macro extensions, and prompts on unusual extensions. `WorkOrderEditViewModel` photos now go through `SafeOpen`.
+  - `PendingRestorePath` moved from the shared data folder to per-machine `%LOCALAPPDATA%` so other PCs/users on SMB shares cannot hijack startup. Restores validate archive entry/size limits (Zip Bomb protection) and inspect restored SQLite schemas with `PRAGMA trusted_schema = OFF` (rejecting unexpected triggers/views).
+  - `UpdateService` refuses elevated `.bat` execution from user-writable temp folders, enforces download/extract size caps, and rejects batch command-injection metacharacters.
+  - `CsvWriter` and `ReportDef.ToCsv` neutralize spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) while preserving plain negative numbers and quoting bare CRs.
+  - `DocumentPdfBuilder` validates receipt paths against storage root and restricts `PayLinkUrl` hyperlinks/QR codes to `https://`.
+  - `ErrorLog.Scrub` now redacts SSNs, EINs, phone numbers, UNC paths, and recovery-key formats, with concurrency-safe file append retries.
+  - `installer/HandyPaperForces.nsi` uses full `$SYSDIR` executable paths and targeted file cleanup on uninstall instead of blind `RMDir /r "$INSTDIR"`.
+- **Crash & multi-PC SQLite reliability:**
+  - Automatically detects and clears stale EF Core 10 `__EFMigrationsLock` rows left behind after a crash or power loss (when no other PC is active), preventing infinite startup stalls.
+  - Refuses to open a network-share database stuck in WAL mode instead of silently proceeding and risking corruption; tightened legacy-DB detection against multi-PC first-run races.
+  - `DeleteDatabase()` now preserves `AppRoles` and `ShopDayExceptions` and restores `PRAGMA foreign_keys = ON` in `finally`.
+  - `AppDbContext.Batch` uses `AsyncLocal` + SQLite `SAVEPOINT`s for nested rollbacks; `RestoreFromTrash` strictly allowlists `TrashKinds` and runs inside `Batch`; `EditConflict` properly arms EF `OriginalValue` concurrency tokens.
+
+### Business logic, payroll & accounting fixes
+- **Per-week overtime & non-taxable mileage in Payroll:** `PayrollRunEditViewModel` now splits regular vs. overtime hours (>40h) per 7-day workweek (fixing biweekly 80-hour runs being calculated as 40 regular + 40 OT), warns on overlapping payroll periods, rounds `TaxablePay` & `GrossPay`, and excludes non-taxable `MileageReimbursement` from `Withheld`.
+- **Accurate cash revenue, AR & tax reporting:** Excluded `"Client credit"` transfers from cash `PaymentsReceived`, `TaxCollected`, `AccountantReport`, and Dashboard cash totals (preventing double-counting); excluded `Draft`/`Void`/`Cancelled` invoices from AR Aging, overdue checks, and receivables; filtered cash payroll expenses to `Finalized` runs; fixed `AccountantReport` end-date cutoff (`< DateTo.Date.AddDays(1)`); aligned Dashboard `TaxSetAside` and `LowStockPartsCount` with `ReportService` and `StockCalculator`; scoped `JobCostData` Projects/Unbilled WOs/Orphan hours to the selected year; filtered completed/cancelled projects and phases out of Dashboard `UpcomingTasks`.
+- **Scheduling, conversions & operations:** Fixed `ShopScheduler` `FF`/`SF` dependency math (passes actual task duration instead of hardcoded `1 day / 1 hr`), aligned `ScheduleCascadeService` finished-task check with `ShopScheduler.IsFinished`, fixed Estimate conversion matching both `"Material"` and `"Materials"`, wired `Company.ShopHours` into printed PDF letterheads (`Paper.Head`), added `TimeClockCheck` validation on manual hours, validated `InventoryTransactionService.Transfer` (positive qty, distinct locations, available stock), improved `BomTools` (cycle detection, `InvariantCulture` CSV parsing, multi-reference diff), fixed `LaborCostService` allowing `$0` second-person rate, fixed `PO PO:` / `WO WO:` double prefixes, fixed stale button states after saving new Documents/POs/WOs, and replaced hardcoded `"Handy Force LLC"` in overdue reminder emails with `Company.Name`.
+
+### New features & UI/UX upgrades
+- **QuickBooks Desktop export (`.IIF`):** Added `QuickBooksExportService` and an **Export QuickBooks (.IIF)** button on `ReportsView` exporting a year's invoices, cash payments, expenses, and finalized payroll runs.
+- **Invoice `Void` status:** Added `"Void"` to invoice status options so voided invoices stay in audit history without counting in revenue, tax, or AR aging.
+- **True live Dark / Light theme switching:** Converted 320 XAML theme brush references to `DynamicResource`, added Windows 10/11 dark title bar chrome (`DWMWA_USE_IMMERSIVE_DARK_MODE`), added a theme-aware `ComboBox` template, subtle alternating `DataGrid` rows, dark-safe warning/chart colors, WCAG-AA `AccentBrush` contrast, keyboard focus outlines, and instant switching in Settings without restarting.
+- **UI bug fixes & productivity improvements:**
+  - Fixed Time Clock "Last 7 days" horizontal bar chart displaying hours as dollar amounts (`$38.50` -> `38.5 h`), and eliminated `TimeClockViewModel`'s per-mouse-move SQLite query in `CanExecute`.
+  - Fixed `WindowFit` overwriting `MainWindow`'s saved position, centralized `CardBorder` in `App.xaml` (fixing Team hub `MySupervisorCard`), refreshed hub lists after quick-create, added `PerMonitorV2` DPI manifest, and re-enabled virtualization + DPI-safe row heights on `ProjectEditWindow.TaskGrid`.
+  - Added header **Breadcrumbs** and a **Forward (`→`)** button in `MainWindow`, dynamic window title/version binding, clickable **Dashboard KPI cards**, in-memory search filtering in `DocumentListViewModel`, double-click/Enter + result count + empty state in `GlobalSearchView`, **288-DPI Signature Pad** with Undo Stroke and baseline, interactive pop-out **Gantt chart**, broader `Ctrl+S` shortcut matching, and fixed contradictory cloud-sync copy in Settings & eyebrow text in `StockView`.
+- **Testing & code hygiene:** Removed orphaned `DataSettingsWindow` and unused dead code; fixed Windows SQLite file-lock test ordering in `DatabaseTests.cs`, resolved both `xUnit1031` warnings, and added 15 new regression tests (209/209 passing, 0 warnings).
 
 ---
 

@@ -9,11 +9,11 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="Material reservations" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}" Margin="0,0,0,4"/>
-        <TextBlock Grid.Row="1" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
+        <TextBlock Grid.Row="0" Text="Material reservations" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,4"/>
+        <TextBlock Grid.Row="1" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
                    Text="Hold stock for a project. Open reservations reduce a part's available quantity; release one when the material is used or no longer needed."/>
 
-        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
             <StackPanel>
                 <TextBlock Text="Reserve a part" FontSize="15" FontWeight="Bold" Margin="0,0,0,4"/>
                 <Grid>

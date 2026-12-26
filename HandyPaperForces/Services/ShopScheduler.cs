@@ -125,11 +125,15 @@ public static class ShopScheduler
             var projectStart = ShopCalendar.NextWorkMoment(p.StartDate.Date + ShopCalendar.OpenOn(p.StartDate));
             foreach (var t in order)
             {
+                decimal taskHours = t.EstimatedHours > 0 ? t.EstimatedHours
+                    : t.IsHourly ? t.DurationHours
+                    : Math.Max(1, t.DurationDays) * ShopCalendar.HoursPerDay;
+                if (taskHours <= 0) taskHours = ShopCalendar.HoursPerDay;
                 var earliest = projectStart > now ? projectStart : now;
                 foreach (var d in t.Dependencies())
                 {
                     if (!byId.ContainsKey(d.TaskId) || !placed.TryGetValue(d.TaskId, out var pr)) continue;
-                    var b = ProjectTask.Bound(pr.S, pr.E, d.Type, d.LagDays, 1, 1m);
+                    var b = ProjectTask.Bound(pr.S, pr.E, d.Type, d.LagDays, Math.Max(1, t.DurationDays), t.IsHourly ? taskHours : 0m);
                     if (b > earliest) earliest = b;
                 }
                 if (t.IsMilestone)
@@ -138,10 +142,7 @@ public static class ShopScheduler
                     placed[t.Id] = (t.StartDate, t.StartDate);
                     continue;
                 }
-                decimal hours = t.EstimatedHours > 0 ? t.EstimatedHours
-                    : t.IsHourly ? t.DurationHours
-                    : Math.Max(1, t.DurationDays) * ShopCalendar.HoursPerDay;
-                if (hours <= 0) hours = ShopCalendar.HoursPerDay;
+                decimal hours = taskHours;
 
                 // The person who can finish it soonest takes it.
                 List<(DateTime S, DateTime E)>? best = null; Worker? who = null;

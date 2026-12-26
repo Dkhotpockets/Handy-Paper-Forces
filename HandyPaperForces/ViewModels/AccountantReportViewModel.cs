@@ -42,17 +42,20 @@ public class AccountantReportViewModel : ViewModelBase
     {
         using var db = new AppDbContext();
 
+        var start = DateFrom.Date;
+        var endExclusive = DateTo.Date.AddDays(1);
+
         // SQLite's EF Core provider can't translate Sum() over decimal into SQL, so the
         // amounts have to be pulled into memory before summing/grouping.
         TotalRevenue = db.Payments
-            .Where(p => p.Date >= DateFrom.Date && p.Date <= DateTo.Date)
+            .Where(p => p.Date >= start && p.Date < endExclusive && p.Method != CreditService.Method)
             .AsEnumerable()
             .Sum(p => p.Amount);
 
         ExpensesByCategory.Clear();
 
         var expenseTotals = db.Expenses
-            .Where(e => e.Date >= DateFrom.Date && e.Date <= DateTo.Date)
+            .Where(e => e.Date >= start && e.Date < endExclusive)
             .AsEnumerable()
             .GroupBy(e => e.Category)
             .Select(g => new AccountantCategoryRow { Category = g.Key, Total = g.Sum(e => e.Amount) })
@@ -61,7 +64,7 @@ public class AccountantReportViewModel : ViewModelBase
 
         var payrollTotal = db.PayrollRuns
             .Include(r => r.Items)
-            .Where(r => r.RunDate >= DateFrom.Date && r.RunDate <= DateTo.Date)
+            .Where(r => r.Status == "Finalized" && r.RunDate >= start && r.RunDate < endExclusive)
             .AsEnumerable()
             .Sum(r => r.TotalGrossPay);
 

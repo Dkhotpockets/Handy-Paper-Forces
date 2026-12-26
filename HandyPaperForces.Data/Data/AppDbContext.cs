@@ -48,6 +48,7 @@ public class AppDbContext : DbContext
     public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
     public DbSet<PayrollRunItem> PayrollRunItems => Set<PayrollRunItem>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<PriceListItem> PriceListItems => Set<PriceListItem>();
     public DbSet<ActivityLogEntry> ActivityLog => Set<ActivityLogEntry>();
     public DbSet<TrashItem> Trash => Set<TrashItem>();
@@ -149,26 +150,65 @@ public class AppDbContext : DbContext
     // Inside AppDbContext.Batch(...), every "new AppDbContext()" (in any class) shares one
     // connection and one transaction, so a multi-step action (receive a PO, complete a make
     // order, a recurring invoice run...) is saved completely or not at all.
-    [ThreadStatic] private static Microsoft.Data.Sqlite.SqliteConnection? _batchConnection;
-    [ThreadStatic] private static Microsoft.Data.Sqlite.SqliteTransaction? _batchTransaction;
+    private static readonly System.Threading.AsyncLocal<Microsoft.Data.Sqlite.SqliteConnection?> _batchConnection = new();
+    private static readonly System.Threading.AsyncLocal<Microsoft.Data.Sqlite.SqliteTransaction?> _batchTransaction = new();
+    private static readonly System.Threading.AsyncLocal<int> _batchDepth = new();
 
-    public static bool InBatch => _batchTransaction != null;
+    public static bool InBatch => _batchTransaction.Value != null;
 
     public AppDbContext()
     {
-        if (_batchTransaction != null) Database.UseTransaction(_batchTransaction);
+        if (_batchTransaction.Value != null) Database.UseTransaction(_batchTransaction.Value);
     }
 
     /// <summary>Runs <paramref name="work"/> as one transaction. Any exception rolls everything back and is re-thrown.
-    /// Nested calls simply join the outer batch.</summary>
+    /// Nested calls use a SQLite SAVEPOINT so a caught inner failure never leaves partial writes committed.</summary>
     public static T Batch<T>(Func<T> work)
     {
-        if (_batchTransaction != null) return work();
+        if (_batchTransaction.Value != null && _batchConnection.Value is { } existingConn)
+        {
+            var depth = ++_batchDepth.Value;
+            var sp = $"hpf_sp_{depth}";
+            using (var cmd = existingConn.CreateCommand())
+            {
+                cmd.Transaction = _batchTransaction.Value;
+                cmd.CommandText = $"SAVEPOINT {sp};";
+                cmd.ExecuteNonQuery();
+            }
+            try
+            {
+                var r = work();
+                using (var cmd = existingConn.CreateCommand())
+                {
+                    cmd.Transaction = _batchTransaction.Value;
+                    cmd.CommandText = $"RELEASE SAVEPOINT {sp};";
+                    cmd.ExecuteNonQuery();
+                }
+                return r;
+            }
+            catch
+            {
+                try
+                {
+                    using var cmd = existingConn.CreateCommand();
+                    cmd.Transaction = _batchTransaction.Value;
+                    cmd.CommandText = $"ROLLBACK TO SAVEPOINT {sp}; RELEASE SAVEPOINT {sp};";
+                    cmd.ExecuteNonQuery();
+                }
+                catch { }
+                throw;
+            }
+            finally
+            {
+                _batchDepth.Value = Math.Max(0, _batchDepth.Value - 1);
+            }
+        }
         using var conn = new Microsoft.Data.Sqlite.SqliteConnection(ConnectionString);
         conn.Open();
         using var tx = conn.BeginTransaction(deferred: false); // take the write lock up front
-        _batchConnection = conn;
-        _batchTransaction = tx;
+        _batchConnection.Value = conn;
+        _batchTransaction.Value = tx;
+        _batchDepth.Value = 0;
         try
         {
             var result = work();
@@ -182,8 +222,9 @@ public class AppDbContext : DbContext
         }
         finally
         {
-            _batchTransaction = null;
-            _batchConnection = null;
+            _batchTransaction.Value = null;
+            _batchConnection.Value = null;
+            _batchDepth.Value = 0;
         }
     }
 
@@ -194,7 +235,7 @@ public class AppDbContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder options)
     {
-        if (_batchConnection != null) options.UseSqlite(_batchConnection);
+        if (_batchConnection.Value != null) options.UseSqlite(_batchConnection.Value);
         else options.UseSqlite(ConnectionString);
     }
 
@@ -483,6 +524,16 @@ public class AppDbContext : DbContext
             .HasIndex(u => u.Username)
             .IsUnique();
 
+        modelBuilder.Entity<UserSession>()
+            .HasOne(s => s.User)
+            .WithMany()
+            .HasForeignKey(s => s.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<UserSession>()
+            .HasIndex(s => s.TokenHash)
+            .IsUnique();
+
         // ---- RFQs / RFIs / reservations ----
         modelBuilder.Entity<Rfq>().HasMany(r => r.Items).WithOne(i => i.Rfq!).HasForeignKey(i => i.RfqId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<Rfq>().HasMany(r => r.Vendors).WithOne(v => v.Rfq!).HasForeignKey(v => v.RfqId).OnDelete(DeleteBehavior.Cascade);
@@ -618,10 +669,42 @@ public class AppDbContext : DbContext
         StampVersions();
         if (!SuppressTracking)
         {
-            try { TrackChanges(); } catch { /* logging/trash must never block a save */ }
+            try { TrackChanges(); }
+            catch (Exception ex) { Services.ErrorLog.Append(DataFolder, "TrackChanges: " + ex); }
+        }
+        var hasDeletedProjects = ChangeTracker.Entries<Project>().Any(e => e.State == EntityState.Deleted);
+        if (hasDeletedProjects && Database.CurrentTransaction == null)
+        {
+            using var tx = Database.BeginTransaction();
+            UnlinkTasksOfDeletedProjects();
+            var rows = base.SaveChanges();
+            tx.Commit();
+            return rows;
         }
         UnlinkTasksOfDeletedProjects();
         return base.SaveChanges();
+    }
+
+    public override async System.Threading.Tasks.Task<int> SaveChangesAsync(System.Threading.CancellationToken cancellationToken = default)
+    {
+        ChangeTracker.DetectChanges();
+        StampVersions();
+        if (!SuppressTracking)
+        {
+            try { TrackChanges(); }
+            catch (Exception ex) { Services.ErrorLog.Append(DataFolder, "TrackChanges: " + ex); }
+        }
+        var hasDeletedProjects = ChangeTracker.Entries<Project>().Any(e => e.State == EntityState.Deleted);
+        if (hasDeletedProjects && Database.CurrentTransaction == null)
+        {
+            await using var tx = await Database.BeginTransactionAsync(cancellationToken);
+            UnlinkTasksOfDeletedProjects();
+            var rows = await base.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return rows;
+        }
+        UnlinkTasksOfDeletedProjects();
+        return await base.SaveChangesAsync(cancellationToken);
     }
 
     // A project's tasks can depend on each other (Restrict), which makes SQLite refuse the
@@ -739,12 +822,15 @@ public class AppDbContext : DbContext
     public static string? RestoreFromTrash(int trashId)
     {
         LastRestoreNote = null;
+        return Batch(() =>
+        {
         using var db = new AppDbContext { SuppressTracking = true };
         var t = db.Trash.Find(trashId);
         if (t == null) return "That item is no longer in the trash.";
 
-        var type = typeof(AppDbContext).Assembly.GetTypes().FirstOrDefault(x => x.Namespace == "HandyPaperForces.Models" && x.Name == t.Kind);
-        if (type == null) return "Unknown record type.";
+        // Allowlist strictly to TrashKinds so a tampered Trash row can never restore Users, AppRoles, or Company.
+        var type = TrashKinds.Keys.FirstOrDefault(x => x.Name == t.Kind);
+        if (type == null) return "Unknown or unsupported record type.";
 
         var entity = JsonSerializer.Deserialize(t.Json, type, TrashJson);
         if (entity == null) return "The saved copy could not be read.";
@@ -806,7 +892,7 @@ public class AppDbContext : DbContext
         if (type.GetProperty("Number") is { } numProp && numProp.PropertyType == typeof(int) && numProp.CanWrite)
         {
             var num = (int)numProp.GetValue(entity)!;
-            HashSet<int>? used = entity switch
+            HashSet<int>? liveUsed = entity switch
             {
                 Document d => db.Documents.Where(x => x.Type == d.Type).Select(x => x.Number).ToList().ToHashSet(),
                 WorkOrder => db.WorkOrders.Select(x => x.Number).ToList().ToHashSet(),
@@ -816,10 +902,20 @@ public class AppDbContext : DbContext
                 Rfi => db.Rfis.Select(x => x.Number).ToList().ToHashSet(),
                 _ => null,
             };
-            if (used != null && used.Contains(num))
+            if (liveUsed != null && liveUsed.Contains(num))
             {
+                var allUsed = entity switch
+                {
+                    Document d => db.UsedNumbers(d.Type),
+                    WorkOrder => db.UsedNumbers("WorkOrder"),
+                    Project => db.UsedNumbers("Project"),
+                    PurchaseOrder => db.UsedNumbers("PurchaseOrder"),
+                    Rfq => db.UsedNumbers("Rfq"),
+                    Rfi => db.UsedNumbers("Rfi"),
+                    _ => liveUsed,
+                };
                 var next = num + 1;
-                while (used.Contains(next)) next++;
+                while (allUsed.Contains(next)) next++;
                 numProp.SetValue(entity, next);
                 LastRestoreNote = $"Its number {num} had been used by another record since, so it came back as {next}.";
             }
@@ -834,6 +930,7 @@ public class AppDbContext : DbContext
             return "It couldn't be put back: " + (ex.InnerException?.Message ?? ex.Message);
         }
         return null;
+        });
     }
 
     private static void ClearReferenceNavigations(AppDbContext db, object entity)

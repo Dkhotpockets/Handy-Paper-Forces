@@ -272,7 +272,7 @@ public class DocumentEditViewModel : ViewModelBase
         _id = id;
         RememberVersion<Document>(_id);
         StatusOptions = type == DocType.Invoice
-            ? new[] { "Draft", "Sent", "Paid" }
+            ? new[] { "Draft", "Sent", "Paid", "Void" }
             : new[] { "Draft", "Sent", "Approved", "Converted" };
         _status = StatusOptions[0];
 
@@ -539,7 +539,7 @@ public class DocumentEditViewModel : ViewModelBase
                     pr.SheetLines.Add(new ProjectSheetLine
                     {
                         SortOrder = order++,
-                        Category = it.Category == "Material" ? "Materials" : it.Category == "Labor / Service" ? "Labor" : "Other",
+                        Category = it.Category is "Material" or "Materials" ? "Materials" : it.Category == "Labor / Service" ? "Labor" : "Other",
                         Description = it.Description, Qty = it.Qty, Unit = "ea", UnitCost = 0,
                     });
                 using (var tx = db.Database.BeginTransaction())   // project + links + estimate status together
@@ -753,6 +753,10 @@ public class DocumentEditViewModel : ViewModelBase
         CaptureSignatureCommand.RaiseCanExecuteChanged();
         ClearSignatureCommand.RaiseCanExecuteChanged();
         PrintCommand.RaiseCanExecuteChanged();
+        SavePdfAndEmailCommand.RaiseCanExecuteChanged();
+        ConvertToInvoiceCommand.RaiseCanExecuteChanged();
+        ConvertToWorkOrderCommand.RaiseCanExecuteChanged();
+        ConvertToProjectCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(IsSaved));
         VersionSaved(entity);
         return true;

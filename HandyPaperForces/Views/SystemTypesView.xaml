@@ -8,8 +8,8 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="System Types" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}" Margin="0,0,0,4"/>
-        <TextBlock Grid.Row="1" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
+        <TextBlock Grid.Row="0" Text="System Types" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,4"/>
+        <TextBlock Grid.Row="1" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
                    Text="The systems you build (Signature, Perfect Fit...). Each row is that system's default: picking it on a time estimate fills in these numbers. Click a cell to change it, then Save. You can also set a default straight from an estimate with &quot;Save as default&quot;. Which components belong to a system is set on each component (Manufacturing &gt; Components). &quot;What's in it&quot; lists the assemblies a system is built from, for adding it to a project."/>
         <WrapPanel Grid.Row="2"  Margin="0,0,0,12">
             <Button Content="+ System" Command="{Binding AddCommand}"/>

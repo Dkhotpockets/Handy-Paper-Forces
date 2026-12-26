@@ -128,12 +128,20 @@ public static class InventoryTransactionService
         return lines.Count == 0 ? null : string.Join("\n", lines);
     }
 
-    /// <summary>Moves stock between locations: two transactions, on-hand total unchanged.</summary>
+    /// <summary>Moves stock between locations: two transactions, on-hand total unchanged. Validates positive qty and available source stock.</summary>
     public static void Transfer(int? partId, int? housePartId, decimal qty, string from, string to, string reference, string notes)
     {
+        if (qty <= 0) throw new ArgumentOutOfRangeException(nameof(qty), "Transfer quantity must be greater than zero.");
+        var src = string.IsNullOrWhiteSpace(from) ? "MAIN" : from.Trim().ToUpperInvariant();
+        var dst = string.IsNullOrWhiteSpace(to) ? "MAIN" : to.Trim().ToUpperInvariant();
+        if (src == dst) throw new InvalidOperationException("Source and destination locations must be different.");
         using var db = new AppDbContext();
-        db.InventoryTransactions.Add(Make(partId, housePartId, "Transfer", -qty, reference, notes, from, 0, null));
-        db.InventoryTransactions.Add(Make(partId, housePartId, "Transfer", qty, reference, notes, to, 0, null));
+        var item = new StockCalculator(db).Get(partId, housePartId);
+        var availableAtSource = item != null && item.Locations.TryGetValue(src, out var have) ? have : 0m;
+        if (qty > availableAtSource)
+            throw new InvalidOperationException($"Not enough stock at {src} to transfer {qty:0.###} (only {availableAtSource:0.###} on hand there).");
+        db.InventoryTransactions.Add(Make(partId, housePartId, "Transfer", -qty, reference, notes, src, 0, null));
+        db.InventoryTransactions.Add(Make(partId, housePartId, "Transfer", qty, reference, notes, dst, 0, null));
         db.SaveChanges();
     }
 

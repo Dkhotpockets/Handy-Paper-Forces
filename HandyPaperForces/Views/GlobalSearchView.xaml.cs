@@ -20,4 +20,18 @@ public partial class GlobalSearchView : UserControl
     {
         if (e.Key == Key.Enter) _vm.Search();
     }
+
+    private void ResultsGrid_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (ResultsGrid.SelectedItem is SearchResultRow row) row.OpenCommand.Execute(null);
+    }
+
+    private void ResultsGrid_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && ResultsGrid.SelectedItem is SearchResultRow row)
+        {
+            e.Handled = true;
+            row.OpenCommand.Execute(null);
+        }
+    }
 }

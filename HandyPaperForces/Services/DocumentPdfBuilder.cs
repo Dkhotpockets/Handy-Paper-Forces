@@ -47,10 +47,13 @@ public static class DocumentPdfBuilder
         var folder = doc.ProjectId is int pid ? AppDbContext.ProjectFolder(pid, kind) : AppDbContext.JobFolder(doc.CustomerName, null, "Clients", kind);
         var path = WritablePath(Path.Combine(folder, fileName));
 
+        static bool IsSafePayUrl(string? url) =>
+            Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
+
         byte[]? qrBytes = null;
-        if (doc.Type == DocType.Invoice && company.PayLinkEnabled && !string.IsNullOrWhiteSpace(company.PayLinkUrl) && doc.Balance > 0)
+        if (doc.Type == DocType.Invoice && company.PayLinkEnabled && IsSafePayUrl(company.PayLinkUrl) && doc.Balance > 0)
         {
-            qrBytes = BuildQrPng(company.PayLinkUrl);
+            qrBytes = BuildQrPng(company.PayLinkUrl.Trim());
         }
         // An uploaded payment QR image (Zelle, Venmo...) takes priority over the generated one.
         if (doc.Type == DocType.Invoice && company.PayQrImage is { Length: > 0 } && doc.Balance > 0)
@@ -68,7 +71,8 @@ public static class DocumentPdfBuilder
             var billedExpenses = db.Expenses.Where(e => e.DocumentId == doc.Id && e.ReceiptFilePath != "" && (e.AttachReceiptToInvoice || e.BilledPrice == 0)).ToList();
             foreach (var exp in billedExpenses)
             {
-                var full = Path.Combine(AppDbContext.FilesFolder, exp.ReceiptFilePath);
+                if (!AttachmentFileService.IsInsideStorage(exp.ReceiptFilePath)) continue;
+                var full = Path.GetFullPath(AttachmentFileService.FullPath(exp.ReceiptFilePath));
                 if (!File.Exists(full)) continue;
                 var ext = Path.GetExtension(full).ToLowerInvariant();
                 if (ext is ".jpg" or ".jpeg" or ".png")
@@ -137,13 +141,13 @@ public static class DocumentPdfBuilder
                             Paper.Heading(c, "Terms");
                             Paper.Para(c, doc.Terms);
                             if (isInv && (!string.IsNullOrWhiteSpace(company.PaymentInstructions) || qrBytes != null ||
-                                          (company.PayLinkEnabled && !string.IsNullOrWhiteSpace(company.PayLinkUrl))))
+                                          (company.PayLinkEnabled && IsSafePayUrl(company.PayLinkUrl))))
                             {
                                 Paper.Heading(c, "How to pay");
                                 Paper.Para(c, company.PaymentInstructions);
                                 if (qrBytes != null) c.Item().PaddingTop(4.5f).Width(82.5f).Height(82.5f).Image(qrBytes).FitArea();
-                                if (company.PayLinkEnabled && !string.IsNullOrWhiteSpace(company.PayLinkUrl))
-                                    c.Item().PaddingTop(4.5f).Hyperlink(company.PayLinkUrl).Text($"Pay now: {company.PayLinkUrl}").FontSize(Paper.Small).Bold().Underline();
+                                if (company.PayLinkEnabled && IsSafePayUrl(company.PayLinkUrl))
+                                    c.Item().PaddingTop(4.5f).Hyperlink(company.PayLinkUrl.Trim()).Text($"Pay now: {company.PayLinkUrl.Trim()}").FontSize(Paper.Small).Bold().Underline();
                             }
                             if (isInv && doc.Payments.Count > 0)
                             {

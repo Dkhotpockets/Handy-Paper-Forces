@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:HandyPaperForces.Views"
         xmlns:m="clr-namespace:HandyPaperForces.Models;assembly=HandyPaperForces.Data"
         Title="Project" Height="900" Width="1060" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BgBrush}">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -13,7 +13,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" x:Name="HeaderText" FontSize="20" FontWeight="Bold"
-                   Foreground="{StaticResource DarkBrush}" Margin="0,0,0,12"/>
+                   Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,12"/>
 
         <TabControl Grid.Row="1" x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
         <TabItem Header="Details &amp; schedule">
@@ -40,7 +40,7 @@
                         </Grid>
                         <Label Content="Client (optional)"/>
                         <ComboBox ItemsSource="{Binding Clients}" SelectedItem="{Binding SelectedClient}" DisplayMemberPath="Name"/>
-                        <TextBlock Text="{Binding ClientDetails}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <TextBlock Text="{Binding ClientDetails}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                         <Label Content="Job site address"/>
                         <TextBox Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
@@ -82,7 +82,7 @@
                 <!-- Assemblies: adding one brings its components and tasks onto the project -->
                 <StackPanel Margin="0,16,0,0">
                     <TextBlock Text="System" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
-                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
+                    <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
                                Text="Pick a system type and how many: everything it's built from fills in (its assemblies, the assemblies inside them, their parts, and a task for every step), with quantities multiplied down the chain. What a system is built from is set under Manufacturing &gt; System Types &gt; What's in it."/>
                     <WrapPanel Margin="0,0,0,10">
                         <ComboBox ItemsSource="{Binding LibrarySystems}" SelectedItem="{Binding PickedSystem}" DisplayMemberPath="Name" Width="280"/>
@@ -91,7 +91,7 @@
                         <Button Content="Add system" Style="{StaticResource AccentButton}" Command="{Binding AddSystemCommand}" Margin="8,0,8,8"/>
                     </WrapPanel>
                     <TextBlock Text="Assemblies" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
-                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
+                    <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
                                Text="Adding an assembly puts its components (times the quantity) on this project: each part's steps become tasks, then the assembly's own tasks follow once its parts are done. Removing it takes them off again. Set up assemblies under Manufacturing &gt; Assemblies."/>
                     <WrapPanel Margin="0,0,0,6">
                         <ComboBox ItemsSource="{Binding LibraryAssemblies}" SelectedItem="{Binding PickedAssembly}" DisplayMemberPath="Name" Width="280"/>
@@ -101,7 +101,7 @@
                         <Button Content="Remove selected assembly / system" Command="{Binding RemoveAssemblyCommand}" Margin="0,0,8,8"/>
                     </WrapPanel>
                     <TextBlock Text="No assemblies yet. Create one under Manufacturing &gt; Assemblies." FontStyle="Italic"
-                               Foreground="{StaticResource MutedBrush}" Margin="0,0,0,6"
+                               Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6"
                                Visibility="{Binding HasAssemblyLibrary, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"/>
                     <DataGrid ItemsSource="{Binding Assemblies}" SelectedItem="{Binding SelectedAssembly}"
                               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
@@ -116,7 +116,7 @@
                     </DataGrid>
                     <!-- Parts on their own: each of the part's steps becomes a task on the schedule and Gantt -->
                     <TextBlock Text="Parts (components)" FontSize="14" FontWeight="Bold" Margin="0,10,0,4"/>
-                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
+                    <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
                                Text="Add a part with its quantity and each of its steps becomes its own task, in the order the steps are listed (for example Cut, then Drill, then Weld for that part), each waiting for the one before. Task hours come from the part's minutes per piece x share of pieces x quantity, and follow the part's step times until the task is finished. Parts in an assembly get their step tasks the same way."/>
                     <WrapPanel Margin="0,0,0,6">
                         <ComboBox ItemsSource="{Binding LibraryComponents}" SelectedItem="{Binding PickedComponent}" DisplayMemberPath="Name" Width="280"/>
@@ -138,7 +138,7 @@
                                     <DataGridTextColumn Header="FROM ASSEMBLY" Binding="{Binding AssemblyName}" Width="1.3*"/>
                                 </DataGrid.Columns>
                             </DataGrid>
-                            <TextBlock Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"
+                            <TextBlock Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"
                                        Text="{Binding TotalComponentHours, StringFormat=Total component time: {0:0.##} hours}"/>
                         </StackPanel>
                     </Expander>
@@ -155,7 +155,7 @@
                                     <DataGridTextColumn Header="FROM ASSEMBLY" Binding="{Binding AssemblyName}" Width="1.3*"/>
                                 </DataGrid.Columns>
                             </DataGrid>
-                            <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                            <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
                                        Text="Saving the project reserves these from stock (Purchasing &amp; Inventory &gt; Reservations). Anything short shows up in the reorder suggestions."/>
                         </StackPanel>
                     </Expander>
@@ -177,11 +177,12 @@
                         <Button Content="Print Gantt" Click="GanttPrint_Click"/>
                     </WrapPanel>
 
-                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
+                    <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
                                Text="Click a cell to change the name, start date, start time, length, %, status, owner or hours right here (Enter or click away to finish). Double-click the kind, phase or depends-on cells (or use Edit task) for links and other settings. Changes save when you click Save."/>
                     <DataGrid x:Name="TaskGrid" ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTask}"
-                              AutoGenerateColumns="False" IsReadOnly="False" CanUserAddRows="False" CanUserDeleteRows="False" Background="{StaticResource SurfaceBrush}"
-                              GridLinesVisibility="Horizontal" HeadersVisibility="Column" VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False" Margin="0,0,0,6" RowHeight="22" FontSize="11" HorizontalAlignment="Center"
+                              AutoGenerateColumns="False" IsReadOnly="False" CanUserAddRows="False" CanUserDeleteRows="False" Background="{DynamicResource SurfaceBrush}"
+                              GridLinesVisibility="Horizontal" HeadersVisibility="Column" VerticalScrollBarVisibility="Auto" MaxHeight="420" ScrollViewer.CanContentScroll="True"
+                              EnableRowVirtualization="True" Margin="0,0,0,6" RowHeight="28" FontSize="12" HorizontalAlignment="Stretch"
                               MouseDoubleClick="Tasks_DoubleClick" CellEditEnding="Tasks_CellEditEnding" SelectionUnit="FullRow" SelectionMode="Single">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Task" Binding="{Binding Name, UpdateSourceTrigger=LostFocus}" Width="2*"/>
@@ -190,7 +191,7 @@
                             <DataGridTemplateColumn Header="Start" Width="1.25*" SortMemberPath="StartDate">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <DatePicker SelectedDate="{Binding StartDay, UpdateSourceTrigger=PropertyChanged}" Margin="0" Padding="2,0" Height="19" FontSize="11"
+                                        <DatePicker SelectedDate="{Binding StartDay, UpdateSourceTrigger=PropertyChanged}" Margin="0" Padding="2,0" Height="24" FontSize="12"
                                                     BorderThickness="0" Background="Transparent" IsEnabled="{Binding CanEditDates}"
                                                     SelectedDateChanged="TaskDate_Changed"/>
                                     </DataTemplate>
@@ -207,7 +208,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox ItemsSource="{x:Static m:ProjectTask.Statuses}" SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}"
-                                                  Margin="0" Padding="4,0" Height="19" FontSize="11" SelectionChanged="TaskStatus_Changed"/>
+                                                  Margin="0" Padding="4,1" Height="24" FontSize="12" SelectionChanged="TaskStatus_Changed"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -229,16 +230,16 @@
                     <local:GanttChartControl x:Name="Gantt" HorizontalAlignment="Center" MinHeight="120"/>
                     <TextBlock Text="Click a bar to open that task's details (split it over days there). Drag a bar to move it, or its right end to change the length. A task can't start before the task it depends on allows; a later date leaves a gap. Orange outline = critical path · red outline = late · dashed orange line = today · grey line under a bar = baseline · green strip = % complete · dashed line between bars = a task split over days."
                                TextWrapping="Wrap"
-                               FontStyle="Italic" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+                               FontStyle="Italic" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0"/>
                 </StackPanel>
 
                 <!-- Attachments -->
                 <Expander Header="Attachments" Margin="0,16,0,0" IsExpanded="True">
                     <StackPanel Margin="4,8,4,4">
-                        <TextBlock Text="Save this project once before adding attachments." FontStyle="Italic" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="Save this project once before adding attachments." FontStyle="Italic" Foreground="{DynamicResource MutedBrush}"
                                    Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"
                                    Margin="0,0,0,8"/>
-                        <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
+                        <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
                                    Text="Pick what you're adding; each kind goes in its own folder inside this project's folder (Open folder)."/>
                         <WrapPanel  Margin="0,0,0,8">
                             <ComboBox ItemsSource="{Binding AttachmentKinds}" SelectedItem="{Binding AttachmentKind}" Width="170" Margin="0,0,8,8"/>
@@ -247,7 +248,7 @@
                             <Button Content="Remove" Command="{Binding RemoveAttachmentCommand}" Background="#B4232D" Foreground="White"/>
                         </WrapPanel>
                         <DataGrid ItemsSource="{Binding Attachments}" SelectedItem="{Binding SelectedAttachment}"
-                                  AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" Background="{StaticResource SurfaceBrush}"
+                                  AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" Background="{DynamicResource SurfaceBrush}"
                                   GridLinesVisibility="Horizontal" HeadersVisibility="Column" VerticalScrollBarVisibility="Disabled">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Type" Binding="{Binding Category}" Width="1*"/>
@@ -261,7 +262,7 @@
                 <!-- Related Work Orders (deep link) -->
                 <Expander Header="Work Orders for this project" Margin="0,12,0,0" IsExpanded="True">
                     <StackPanel Margin="4,8,4,4">
-                        <TextBlock Text="Save this project once before adding work orders." FontStyle="Italic" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="Save this project once before adding work orders." FontStyle="Italic" Foreground="{DynamicResource MutedBrush}"
                                    Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"
                                    Margin="0,0,0,8"/>
                         <ContentControl x:Name="WorkOrdersHost"
@@ -292,7 +293,7 @@
                         <TextBox Text="{Binding SheetMarkup, UpdateSourceTrigger=PropertyChanged}" Width="60" ToolTip="Overhead &amp; profit on top of cost plus contingency"/>
                     </WrapPanel>
                     <DataGrid ItemsSource="{Binding SheetLines}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" MinHeight="120" MaxHeight="340">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" MinHeight="120" MaxHeight="340">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Header="CATEGORY" Width="1.1*">
                                 <DataGridTemplateColumn.CellTemplate>
@@ -323,10 +324,10 @@
                     </WrapPanel>
 
                     <TextBlock Text="Estimate vs. actual by category" FontSize="16" FontWeight="Bold" Margin="0,16,0,6"/>
-                    <TextBlock Text="Save the project once to compare against actual spending." FontStyle="Italic" Foreground="{StaticResource MutedBrush}"
+                    <TextBlock Text="Save the project once to compare against actual spending." FontStyle="Italic" Foreground="{DynamicResource MutedBrush}"
                                Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"/>
                     <DataGrid ItemsSource="{Binding Compare}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal">
                         <DataGrid.RowStyle>
                             <Style TargetType="DataGridRow">
                                 <Style.Triggers>
@@ -345,7 +346,7 @@
                             <DataGridTextColumn Header="USED" Binding="{Binding Used}" Width="0.7*"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0">
+                    <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0">
                         <Run Text="Totals:"/> <Run Text="{Binding CompareEstimated, StringFormat=estimated {0:C}, Mode=OneWay}"/> <Run Text="·"/>
                         <Run Text="{Binding CompareCommitted, StringFormat=committed {0:C}, Mode=OneWay}"/> <Run Text="·"/>
                         <Run Text="{Binding CompareActual, StringFormat=spent {0:C}, Mode=OneWay}"/> <Run Text="·"/>
@@ -368,7 +369,7 @@
         <TabItem Header="Financials">
             <Grid>
                 <TextBlock Text="Save the project once to see its money in, money out and cash flow." FontStyle="Italic" Margin="8"
-                           Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"/>
+                           Foreground="{DynamicResource MutedBrush}" Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"/>
                 <local:ProjectMoneyView x:Name="Money" Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}}"/>
             </Grid>
         </TabItem>
@@ -378,16 +379,16 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                 <!-- Old app's Employee time panel on the project: add hours straight to the project. -->
                 <WrapPanel Grid.Row="1" x:Name="AddTimePanel" Margin="0,0,0,10">
-                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Employee" Foreground="{StaticResource MutedBrush}"/><ComboBox x:Name="TimeEmployeeBox" Width="190" DisplayMemberPath="Name"/></StackPanel>
-                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Date worked" Foreground="{StaticResource MutedBrush}"/><DatePicker x:Name="TimeDateBox" Width="130"/></StackPanel>
-                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Hours" Foreground="{StaticResource MutedBrush}"/><TextBox x:Name="TimeHoursBox" Width="70"/></StackPanel>
-                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Note (optional)" Foreground="{StaticResource MutedBrush}"/><TextBox x:Name="TimeNoteBox" Width="220"/></StackPanel>
+                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Employee" Foreground="{DynamicResource MutedBrush}"/><ComboBox x:Name="TimeEmployeeBox" Width="190" DisplayMemberPath="Name"/></StackPanel>
+                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Date worked" Foreground="{DynamicResource MutedBrush}"/><DatePicker x:Name="TimeDateBox" Width="130"/></StackPanel>
+                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Hours" Foreground="{DynamicResource MutedBrush}"/><TextBox x:Name="TimeHoursBox" Width="70"/></StackPanel>
+                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Note (optional)" Foreground="{DynamicResource MutedBrush}"/><TextBox x:Name="TimeNoteBox" Width="220"/></StackPanel>
                     <Button Content="Add time" Style="{StaticResource AccentButton}" VerticalAlignment="Bottom" Click="AddTime_Click"/>
                 </WrapPanel>
-                <TextBlock x:Name="CrewSummary" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
+                <TextBlock x:Name="CrewSummary" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
                            Text="Time-clock hours on this project and its work orders, costed at the job labor rates (Settings &gt; General)."/>
                 <DataGrid Grid.Row="2" x:Name="CrewTotalsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                          Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="180" Margin="0,0,0,10">
+                          Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="180" Margin="0,0,0,10">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="EMPLOYEE" Binding="{Binding Employee}" Width="2*"/>
                         <DataGridTextColumn Header="HOURS" Binding="{Binding Hours, StringFormat={}{0:0.##}}" Width="*"/>
@@ -395,7 +396,7 @@
                     </DataGrid.Columns>
                 </DataGrid>
                 <DataGrid Grid.Row="3" x:Name="CrewGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                          Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal">
+                          Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="DATE" Binding="{Binding Date, StringFormat=d}" Width="0.8*"/>
                         <DataGridTextColumn Header="EMPLOYEE" Binding="{Binding Employee}" Width="1.3*"/>

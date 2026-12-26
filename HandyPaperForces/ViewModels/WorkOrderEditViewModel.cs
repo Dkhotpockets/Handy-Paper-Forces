@@ -228,7 +228,7 @@ public class WorkOrderEditViewModel : ViewModelBase
         OpenPhotoCommand = new RelayCommand(() =>
         {
             if (SelectedPhoto != null && File.Exists(SelectedPhoto.FullPath))
-                Process.Start(new ProcessStartInfo(SelectedPhoto.FullPath) { UseShellExecute = true });
+                SafeOpen.Open(SelectedPhoto.FullPath);
         }, () => SelectedPhoto != null);
         SignCommand = new RelayCommand(Sign);
         ClearSignatureCommand = new RelayCommand(() => { Signature = null; SignedOn = null; }, () => HasSignature);
@@ -263,10 +263,15 @@ public class WorkOrderEditViewModel : ViewModelBase
             return;
         }
         using var db = new AppDbContext();
+        var start = TimeDate.Date.AddHours(8);
+        var problems = TimeClockCheck.Problems(db, TimeEmployee.Id, start, start, h);
+        if (problems.Count > 0 && MessageBox.Show(string.Join("\n\n", problems) + "\n\nSave anyway?", "Check time entry",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
         db.TimeClockEntries.Add(new TimeClockEntry
         {
-            EmployeeId = TimeEmployee.Id, WorkOrderId = woId, ClockIn = TimeDate.Date.AddHours(8),
-            ClockOut = TimeDate.Date.AddHours(8), ManualHours = h, Notes = TimeNote.Trim(),
+            EmployeeId = TimeEmployee.Id, WorkOrderId = woId, ClockIn = start,
+            ClockOut = start, ManualHours = h, Notes = TimeNote.Trim(),
         });
         db.SaveChanges();
         TimeHours = ""; TimeNote = "";
@@ -390,6 +395,9 @@ public class WorkOrderEditViewModel : ViewModelBase
 
         OnPropertyChanged(nameof(IsSaved));
         AddBeforePhotosCommand.RaiseCanExecuteChanged();
+        AddAfterPhotosCommand.RaiseCanExecuteChanged();
+        AddTimeCommand.RaiseCanExecuteChanged();
+        CreateInvoiceCommand.RaiseCanExecuteChanged();
         return null;
     }
 
@@ -412,11 +420,11 @@ public class WorkOrderEditViewModel : ViewModelBase
             var label = b.ComponentPart?.ToString() ?? b.ComponentHousePart?.PartNumber;
             if (stock.Get(pid, hid) == null) continue;
             // Whatever is on hand is used now (largest locations first); the rest goes on backorder.
-            var (_, back) = InventoryTransactionService.IssueOrBackorder(pid, hid, need, null, $"WO WO:{woNumber}", $"Used to make {hp.PartNumber}");
+            var (_, back) = InventoryTransactionService.IssueOrBackorder(pid, hid, need, null, $"WO:{woNumber}", $"Used to make {hp.PartNumber}");
             if (back > 0)
                 notes.Add($"Only part of {label} was on hand: {back:0.###} put on backorder (need {need:0.###}).");
         }
-        if (InventoryTransactionService.Post(null, hp.Id, "Receipt", qty, $"WO WO:{woNumber}", "Made in-house", "MAIN", stock.RollCost(hp.Id)) is string filled)
+        if (InventoryTransactionService.Post(null, hp.Id, "Receipt", qty, $"WO:{woNumber}", "Made in-house", "MAIN", stock.RollCost(hp.Id)) is string filled)
             notes.Add("Backorders filled from these parts:\n" + filled);
         return $"Added {qty:0.##} x {hp.PartNumber} {hp.Name} to stock." + (notes.Count > 0 ? "\n\n" + string.Join("\n", notes) : "");
     }
@@ -451,13 +459,14 @@ public class WorkOrderEditViewModel : ViewModelBase
             CustomerName = client?.Name ?? "", CustomerCompany = client?.Company ?? "", CustomerContact = client?.Contact ?? "",
             CustomerAddress = client?.Address ?? "", CustomerPhone = client?.Phone ?? "", CustomerEmail = client?.Email ?? "",
             Job = Job, ProjectId = SelectedProject?.Id, WorkOrderId = _id,
-            Notes = $"Thank you for choosing {(string.IsNullOrWhiteSpace(co.Name) ? "Handy Force LLC" : co.Name)}.",
+            Notes = $"Thank you for choosing {(string.IsNullOrWhiteSpace(co.Name) ? "us" : co.Name)}.",
         };
         inv.Items.Add(new DocItem { Category = "Labor / Service", Description = string.IsNullOrWhiteSpace(Description) ? "Work performed" : Description, Qty = 1, Rate = 0 });
         db.Documents.Add(inv);
         db.SaveChanges();
         InvoiceNumber = inv.Number;
         OnPropertyChanged(nameof(InvoiceText));
+        CreateInvoiceCommand.RaiseCanExecuteChanged();
         new Views.DocumentEditWindow(DocType.Invoice, inv.Id) { Owner = Application.Current.MainWindow }.ShowDialog();
     }
 }

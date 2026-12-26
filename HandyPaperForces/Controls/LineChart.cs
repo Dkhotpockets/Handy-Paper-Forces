@@ -45,7 +45,14 @@ public class LineChart : Grid
         _canvas.Children.Clear();
         _legend.Children.Clear();
         double w = _canvas.ActualWidth, h = _canvas.ActualHeight;
-        if (w < 50 || h < 50 || Labels.Count == 0) return;
+        if (w < 50 || h < 50) return;
+        if (Labels.Count == 0 || Series.Count == 0)
+        {
+            var empty = new TextBlock { Text = "No chart data for this period.", FontSize = 12, Foreground = Res("MutedBrush"), FontStyle = FontStyles.Italic };
+            Canvas.SetLeft(empty, 12); Canvas.SetTop(empty, 12);
+            _canvas.Children.Add(empty);
+            return;
+        }
 
         const double L = 72, R = 14, T = 10, B = 26;
         double pw = w - L - R, ph = h - T - B;
@@ -66,15 +73,17 @@ public class LineChart : Grid
             Canvas.SetLeft(txt, 0); Canvas.SetTop(txt, Y(v) - 7);
             _canvas.Children.Add(txt);
         }
+        int labelStep = Math.Max(1, (int)Math.Ceiling(Labels.Count * 64.0 / Math.Max(1, pw)));
         for (int i = 0; i < Labels.Count; i++)
         {
+            if (i % labelStep != 0 && i != Labels.Count - 1) continue;
             var txt = new TextBlock { Text = Labels[i], FontSize = 10, Foreground = muted, Width = 60, TextAlignment = TextAlignment.Center };
             Canvas.SetLeft(txt, X(i) - 30); Canvas.SetTop(txt, T + ph + 6);
             _canvas.Children.Add(txt);
         }
         for (int s = 0; s < Series.Count; s++)
         {
-            var brush = Palette[s % Palette.Length];
+            var brush = s == 0 ? Res("BrandBrush") : Palette[s % Palette.Length];
             var pl = new Polyline { Stroke = brush, StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round };
             for (int i = 0; i < Series[s].Values.Count && i < Labels.Count; i++)
                 pl.Points.Add(new Point(X(i), Y((double)Series[s].Values[i])));
@@ -105,29 +114,43 @@ public class LineChart : Grid
 /// <summary>Horizontal bar list (label · bar · amount), like the old app's HBars.</summary>
 public class HBarList : StackPanel
 {
-    public void Render(IEnumerable<(string Label, decimal Value)> rows, Brush? color = null)
+    public void Render(IEnumerable<(string Label, decimal Value)> rows, Brush? color = null, string valueFormat = "C")
     {
         Children.Clear();
         var list = rows.ToList();
-        if (list.Count == 0) return;
+        if (list.Count == 0)
+        {
+            Children.Add(new TextBlock
+            {
+                Text = "No data recorded yet.",
+                FontSize = 12,
+                FontStyle = FontStyles.Italic,
+                Foreground = TryFindResource("MutedBrush") as Brush ?? Brushes.Gray,
+                Margin = new Thickness(0, 4, 0, 4),
+            });
+            return;
+        }
         var max = Math.Max(1m, list.Max(r => r.Value));
-        var bar = color ?? LineChart.Palette[1];
+        var bar = color ?? TryFindResource("BrandBrush") as Brush ?? LineChart.Palette[1];
+        var rail = TryFindResource("ChipBrush") as Brush ?? Brushes.Transparent;
         foreach (var (label, value) in list)
         {
-            var g = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+            var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
             g.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
-            var track = new Grid { Height = 14, VerticalAlignment = VerticalAlignment.Center };
+            var trackBg = new Border { Height = 14, Background = rail, CornerRadius = new CornerRadius(3), VerticalAlignment = VerticalAlignment.Center };
+            var track = new Grid { Height = 14 };
             // A negative amount (e.g. a refund or a negative net) gets an empty bar; GridLength
             // throws on negative sizes.
             var frac = Math.Clamp((double)(value / max), 0, 1);
             track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(frac, GridUnitType.Star) });
             track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.0001, 1 - frac), GridUnitType.Star) });
             track.Children.Add(new Border { Background = bar, CornerRadius = new CornerRadius(3) });
-            SetCol(track, 1, g);
-            var amt = new TextBlock { Text = value.ToString("C"), FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            trackBg.Child = track;
+            SetCol(trackBg, 1, g);
+            var amt = new TextBlock { Text = value.ToString(valueFormat), FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             SetCol(amt, 2, g);
             Children.Add(g);
         }

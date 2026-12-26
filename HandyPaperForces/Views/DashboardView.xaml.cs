@@ -16,6 +16,7 @@ public partial class DashboardView : UserControl
     /// <summary>Admin: the dashboard banner's wording (blank = built-in wording) or hide it, for everyone.</summary>
     private void Banner_Click(object sender, System.Windows.RoutedEventArgs e)
     {
+        if (!Services.CurrentSession.RequireAdmin("edit the dashboard banner")) return;
         using var db = new HandyPaperForces.Data.AppDbContext();
         var company = db.Companies.Find(1);
         if (company == null) return;
@@ -59,6 +60,7 @@ public partial class DashboardView : UserControl
     /// <summary>Admin: pick which cards show on the dashboard (for everyone; roles still hide what they can't see).</summary>
     private void Customize_Click(object sender, System.Windows.RoutedEventArgs e)
     {
+        if (!Services.CurrentSession.RequireAdmin("choose dashboard cards")) return;
         using var db = new HandyPaperForces.Data.AppDbContext();
         var company = db.Companies.Find(1);
         if (company == null) return;
@@ -94,4 +96,23 @@ public partial class DashboardView : UserControl
 
     private void Overdue_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => _vm.OpenOverdueCommand.Execute(null);
     private void Recent_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => _vm.OpenRecent();
+
+    private void Card_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not System.Windows.FrameworkElement { Tag: string target }) return;
+        if (System.Windows.Application.Current?.MainWindow?.DataContext is not MainViewModel main) return;
+        var cmd = target switch
+        {
+            "invoices" => main.ShowInvoicesCommand,
+            "expenses" => main.ShowExpensesCommand,
+            "araging" => main.ShowARAgingCommand,
+            "stock" => main.ShowStockCommand,
+            "workorders" => main.ShowWorkOrdersCommand,
+            "purchaseorders" => main.ShowPurchaseOrdersCommand,
+            "reports" => main.ShowReportsCommand,
+            "reservations" => main.ShowReservationsCommand,
+            _ => null,
+        };
+        if (cmd?.CanExecute(null) == true) cmd.Execute(null);
+    }
 }

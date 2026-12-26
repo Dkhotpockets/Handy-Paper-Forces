@@ -797,7 +797,7 @@ public class OperationsTests : TestDb
     }
 
     [Fact, Trait("HPF", "HPF-064")]
-    public void A_dependency_loop_does_not_hang()
+    public async Task A_dependency_loop_does_not_hang()
     {
         int pid;
         using (var db = Db())
@@ -808,7 +808,9 @@ public class OperationsTests : TestDb
             a.DependencySpec = $"{b.Id}:FS:0"; b.DependencySpec = $"{a.Id}:FS:0"; db.SaveChanges();
         }
         var task = Task.Run(() => ScheduleCascadeService.Recalculate(pid));
-        Assert.True(task.Wait(TimeSpan.FromSeconds(10)));
+        var completed = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(10)));
+        Assert.Same(task, completed);
+        await task;
     }
 
     [Fact, Trait("HPF", "HPF-068"), Trait("HPF", "HPF-051"), Trait("HPF", "HPF-089")]

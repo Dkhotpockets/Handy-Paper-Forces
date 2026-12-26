@@ -18,6 +18,6 @@ public partial class TimeClockView : UserControl
 
     private void Draw(TimeClockViewModel vm)
     {
-        WeekBars.Render(vm.LastSevenDays.Select(x => (x.Label, x.Value)), LineChart.Palette[0]);
+        WeekBars.Render(vm.LastSevenDays.Select(x => (x.Label, x.Value)), null, "0.##' h'");
     }
 }

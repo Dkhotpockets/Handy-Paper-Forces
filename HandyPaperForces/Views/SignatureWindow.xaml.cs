@@ -17,6 +17,12 @@ public partial class SignatureWindow : Window
         SignedByBox.Text = defaultSignedBy;
     }
 
+    private void Undo_Click(object sender, RoutedEventArgs e)
+    {
+        if (Canvas.Strokes.Count > 0)
+            Canvas.Strokes.RemoveAt(Canvas.Strokes.Count - 1);
+    }
+
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
         Canvas.Strokes.Clear();
@@ -30,14 +36,13 @@ public partial class SignatureWindow : Window
             return;
         }
 
+        const int scale = 3; // 288 DPI for crisp high-DPI and printed PDF signatures
         var width = Math.Max(1, (int)Canvas.ActualWidth);
         var height = Math.Max(1, (int)Canvas.ActualHeight);
-        // Draw through a brush: RenderTargetBitmap.Render(Canvas) would include the canvas's
-        // position in the window and cut off part of the signature. White background and dark
-        // ink so it prints the same in light and dark theme.
         var dv = new DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
+            dc.PushTransform(new ScaleTransform(scale, scale));
             dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
             foreach (var stroke in Canvas.Strokes)
             {
@@ -46,7 +51,7 @@ public partial class SignatureWindow : Window
                 copy.Draw(dc);
             }
         }
-        var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var rtb = new RenderTargetBitmap(width * scale, height * scale, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         rtb.Render(dv);
 
         var encoder = new PngBitmapEncoder();

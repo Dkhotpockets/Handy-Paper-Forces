@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Reset an owner password" Width="440" SizeToContent="Height"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BgBrush}">
     <StackPanel Margin="24">
-        <TextBlock Text="Reset an owner password" FontSize="18" FontWeight="Bold" Foreground="{StaticResource DarkBrush}" Margin="0,0,0,6"/>
-        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"
+        <TextBlock Text="Reset an owner password" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,6"/>
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12"
                    Text="Enter the owner recovery key (created in Settings &gt; Users). It works for Admin accounts. Other users: ask an Admin to reset your password."/>
         <Label Content="Username"/>
         <TextBox x:Name="UsernameBox"/>

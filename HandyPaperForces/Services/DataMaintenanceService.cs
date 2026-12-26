@@ -40,7 +40,62 @@ public static class DataMaintenanceService
     /// on this computer are kept (so nobody is locked out by restoring an older copy). A safety
     /// backup of the current data is taken first. The app must restart afterwards.
     /// </summary>
-    public static string PendingRestorePath => Path.Combine(AppDbContext.DataFolder, "pending-restore.zip");
+    /// <summary>Staged in per-machine local app data (never inside a shared SMB folder) so another PC or
+    /// non-Admin user on the network cannot hijack startup with a crafted pending-restore.zip.</summary>
+    public static string PendingRestorePath => Path.Combine(AppConfig.LocalStateDir, "pending-restore.zip");
+
+    public const int MaxRestoreEntries = 25_000;
+    public const long MaxRestoreBytes = 2L * 1024 * 1024 * 1024; // 2 GB
+
+    /// <summary>Extracts a zip archive with Zip Slip and Zip Bomb protection.</summary>
+    public static void ExtractZipSafely(string zipPath, string destinationDir, int maxEntries = MaxRestoreEntries, long maxTotalBytes = MaxRestoreBytes)
+    {
+        var destRoot = Path.GetFullPath(destinationDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        Directory.CreateDirectory(destinationDir);
+        using var archive = ZipFile.OpenRead(zipPath);
+        if (archive.Entries.Count > maxEntries)
+            throw new InvalidOperationException($"Archive has too many files ({archive.Entries.Count:N0}, limit {maxEntries:N0}).");
+
+        long totalBytes = 0;
+        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var buffer = new byte[81920];
+        foreach (var entry in archive.Entries)
+        {
+            if (string.IsNullOrEmpty(entry.Name)) continue; // directory entry
+            var targetPath = Path.GetFullPath(Path.Combine(destinationDir, entry.FullName));
+            if (!targetPath.StartsWith(destRoot, cmp))
+                throw new InvalidOperationException("Archive contains an unsafe file path.");
+            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+            using var src = entry.Open();
+            using var dst = File.Create(targetPath);
+            int read;
+            while ((read = src.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                totalBytes += read;
+                if (totalBytes > maxTotalBytes)
+                    throw new InvalidOperationException("Archive exceeds the maximum safe uncompressed size.");
+                dst.Write(buffer, 0, read);
+            }
+        }
+    }
+
+    /// <summary>Validates that a SQLite database file contains no unexpected triggers or views that could execute
+    /// code during migration or user re-insertion.</summary>
+    public static void ValidateRestoredDatabaseSchema(string dbFilePath)
+    {
+        using var conn = new SqliteConnection($"Data Source={dbFilePath};Mode=ReadOnly;Pooling=False");
+        conn.Open();
+        using (var pragma = conn.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA trusted_schema = OFF;";
+            pragma.ExecuteNonQuery();
+        }
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view')";
+        using var r = cmd.ExecuteReader();
+        if (r.Read())
+            throw new InvalidOperationException($"The backup database contains an unexpected SQLite {r.GetString(0)} (\"{r.GetString(1)}\") and was rejected for security.");
+    }
 
     /// <summary>
     /// The database can't be swapped while the program has it open (Windows locks the file), so a
@@ -95,10 +150,11 @@ public static class DataMaintenanceService
         bool swapped = false;
         try
         {
-            ZipFile.ExtractToDirectory(zipPath, temp);
+            ExtractZipSafely(zipPath, temp);
             var dbFile = Path.Combine(temp, "handypaperforces.db");
             if (!File.Exists(dbFile))
                 throw new InvalidOperationException("That file doesn't contain a Mettle Shop Manager database.");
+            ValidateRestoredDatabaseSchema(dbFile);
 
             // 3. Close pooled connections (the last close checkpoints the WAL into the .db file)
             //    and set the current database and files aside, so a failure below can put them back.
@@ -237,7 +293,8 @@ public static class DataMaintenanceService
 
         var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "Users", "Companies", "PriceListItems", "ActivityLog", "__EFMigrationsHistory", "sqlite_sequence"
+            "Users", "UserSessions", "AppRoles", "Companies", "PriceListItems", "ShopDayExceptions",
+            "ActivityLog", "__EFMigrationsHistory", "__EFMigrationsLock", "sqlite_sequence"
         };
 
         using (var db = new AppDbContext { SuppressTracking = true })
@@ -257,8 +314,9 @@ public static class DataMaintenanceService
                 cmd.CommandText = "PRAGMA foreign_keys = OFF;";
                 cmd.ExecuteNonQuery();
             }
-            using (var tx = conn.BeginTransaction())
+            try
             {
+                using var tx = conn.BeginTransaction();
                 foreach (var t in tables.Where(t => !keep.Contains(t)))
                 {
                     using var cmd = conn.CreateCommand();
@@ -283,12 +341,17 @@ public static class DataMaintenanceService
                 }
                 tx.Commit();
             }
-            using (var cmd = conn.CreateCommand())
+            finally
             {
-                cmd.CommandText = "PRAGMA foreign_keys = ON;";
-                cmd.ExecuteNonQuery();
+                try
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "PRAGMA foreign_keys = ON;";
+                    cmd.ExecuteNonQuery();
+                }
+                catch { }
+                conn.Close();
             }
-            conn.Close();
         }
 
         try

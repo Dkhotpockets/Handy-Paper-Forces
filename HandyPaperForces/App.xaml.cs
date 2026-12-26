@@ -113,18 +113,23 @@ public partial class App : Application
 
             // Rollback journal, not WAL: WAL can't be used safely on a network share. This has to
             // happen before anything opens the database (it can't switch while a connection is open).
-            DatabaseHealth.UseRollbackJournal(AppDbContext.DbPath);
+            var journalOk = DatabaseHealth.UseRollbackJournal(AppDbContext.DbPath);
+            if (!journalOk && DatabaseHealth.IsNetworkPath(AppDbContext.DbPath))
+            {
+                MessageBox.Show(
+                    "The shared database on the network drive is currently in WAL mode and locked by another PC.\n\n" +
+                    "Close Mettle Shop Manager on all other computers, then reopen it here so it can safely switch to rollback-journal mode.",
+                    "Shared database busy", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Shutdown();
+                return;
+            }
             Mark("journal mode");
 
             using var db = new AppDbContext();
 
-            // Beta-transition safety net: earlier 0.1.0 builds created the db with
-            // EnsureCreated() (no migrations history table). Trying to Migrate() straight
-            // against that file would fail with "table already exists". Since this app is
-            // brand new and this is a one-time schema jump, if we find an old-style db with
-            // no migrations history, reset it so Migrate() can lay down the current schema
-            // cleanly. (This only ever triggers once, for the very first 0.1.0 installs.)
-            if (File.Exists(AppDbContext.DbPath) && !HasMigrationsHistory(AppDbContext.DbPath))
+            // Beta-transition safety net: only trigger if the database has non-zero size and actual legacy
+            // app tables without __EFMigrationsHistory (prevents racing against another PC creating a fresh DB).
+            if (DatabaseHealth.IsLegacyUnmigratedDatabase(AppDbContext.DbPath))
             {
                 // Set it aside rather than deleting it, so nothing is ever destroyed outright.
                 SqliteConnection.ClearAllPools();
@@ -167,6 +172,9 @@ public partial class App : Application
             }
 
             Mark("version check + pre-upgrade backup");
+            // Recover from a stale EF Core 10 __EFMigrationsLock left by a prior crash or power loss.
+            if (File.Exists(AppDbContext.DbPath) && db.Database.GetPendingMigrations().Any())
+                DatabaseHealth.ClearStaleMigrationLock(AppDbContext.DbPath, otherPcsActive: SessionPresence.Others().Count > 0);
             db.Database.Migrate();
             DatabaseHealth.UseRollbackJournal(AppDbContext.DbPath); // a brand-new database is created in WAL mode
             Mark("database upgrade");
@@ -201,13 +209,13 @@ public partial class App : Application
                 if (co != null) Models.ShopCalendar.Load(co);
                 Models.ShopCalendar.LoadExceptions(db.ShopDayExceptions.ToList());
             }
-            catch { }
+            catch (Exception ex) { LogError("ShopCalendar load: " + ex); }
 
             // One-time preload of the system types (Signature, Perfect Fit, ...) and their components.
-            try { AppDbContext.SeedSystemsIfNeeded(); } catch { }
+            try { AppDbContext.SeedSystemsIfNeeded(); } catch (Exception ex) { LogError("SeedSystemsIfNeeded: " + ex); }
 
             // Deleted records older than 30 days are removed from the trash.
-            try { AppDbContext.PurgeOldTrash(); } catch { }
+            try { AppDbContext.PurgeOldTrash(); } catch (Exception ex) { LogError("PurgeOldTrash: " + ex); }
 
             // The shop plan catches up with today (work not done yet never sits in the past).
             try { ShopScheduler.FirstRunLocks(); ShopScheduler.RunAll(); } catch (Exception ex) { LogError(ex); }
@@ -215,7 +223,7 @@ public partial class App : Application
 
             // Auto-generate any invoices whose recurring schedule has come due.
             int recurringMade = 0;
-            try { recurringMade = RecurringInvoiceService.GenerateDueInvoices(); } catch { /* best-effort on startup */ }
+            try { recurringMade = RecurringInvoiceService.GenerateDueInvoices(); } catch (Exception ex) { LogError("Recurring invoices: " + ex); }
             Mark("recurring invoices");
 
             // Backups used to sit inside the data folder next to the live files: move them out once.
@@ -233,12 +241,9 @@ public partial class App : Application
             }
             Mark("daily backup");
 
-            // "Keep me logged in": if a remembered user is on file and still a valid, active
-            // account, skip the login screen entirely.
-            Models.User? rememberedUser = null;
-            var rememberedId = AppConfig.GetRememberedUserId();
-            if (rememberedId.HasValue)
-                rememberedUser = db.Users.FirstOrDefault(u => u.Id == rememberedId.Value && u.Active);
+            // "Keep me logged in": validate a DPAPI-protected random session token against UserSessions
+            // (re-checking Active, LockedUntil, expiry, and machine name).
+            Models.User? rememberedUser = ViewModels.LoginViewModel.TryResumeRememberedSession();
 
             if (rememberedUser != null)
             {
@@ -246,8 +251,6 @@ public partial class App : Application
             }
             else
             {
-                if (rememberedId.HasValue) AppConfig.ClearRememberedUser(); // stale/deactivated -- stop trying it
-
                 var login = new Views.LoginWindow();
                 Mark("before login screen");
                 _clock.Stop(); // time spent typing a password isn't start-up time
@@ -303,8 +306,10 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
+            LogError("Startup error: " + ex);
             MessageBox.Show(
-                "Mettle Shop Manager couldn't start up:\n\n" + ex,
+                "Mettle Shop Manager couldn't start up:\n\n" + ex.Message +
+                "\n\nDetails were saved to error-log.txt in the data folder.",
                 "Startup error", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown();
         }
@@ -373,43 +378,7 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private async System.Threading.Tasks.Task CheckForUpdateOnLaunchAsync()
-    {
-        try
-        {
-            await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(3));
-            var info = await UpdateService.CheckForUpdateAsync();
-            if (info == null || MainWindow == null) return;
-            var answer = MessageBox.Show(MainWindow,
-                $"Mettle Shop Manager v{info.Version} is available (you have v{UpdateService.CurrentVersion}).\n\n" +
-                "Install it now? The program closes, updates and reopens by itself. Save anything you have open first.",
-                "Update available", MessageBoxButton.YesNo, MessageBoxImage.Information);
-            if (answer != MessageBoxResult.Yes) return;
-            try { await UpdateService.DownloadAndInstallAsync(info); }
-            catch (Exception iex)
-            {
-                // The user asked for this one, so a failure (e.g. a download that isn't genuine) is shown, not just logged.
-                LogError("Update install: " + iex);
-                MessageBox.Show(MainWindow, "The update wasn't installed:\n\n" + iex.Message, "Update", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        }
-        catch (Exception ex)
-        {
-            // No internet, GitHub busy, etc.: never bother the user at startup, just note it.
-            LogError("Update check on launch: " + ex.Message);
-        }
-    }
-
     internal static void LogError(object error) =>
         ErrorLog.Append(AppDbContext.DataFolder,
             $"---- {DateTime.Now:yyyy-MM-dd HH:mm:ss} (v{UpdateService.CurrentVersion}) ----{Environment.NewLine}{error}");
-
-    private static bool HasMigrationsHistory(string dbPath)
-    {
-        using var conn = new SqliteConnection($"Data Source={dbPath}");
-        conn.Open();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name='__EFMigrationsHistory'";
-        return cmd.ExecuteScalar() != null;
-    }
 }

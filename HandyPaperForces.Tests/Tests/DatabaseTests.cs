@@ -68,8 +68,8 @@ public class DatabaseTests : TestDb
     [MemberData(nameof(EveryMigration))]
     public void Every_older_database_upgrades_with_its_records_intact(string fromMigration)
     {
-        File.Delete(AppDbContext.DbPath);
         SqliteConnection.ClearAllPools();
+        File.Delete(AppDbContext.DbPath);
         using (var db = new AppDbContext())
         {
             db.GetService<IMigrator>().Migrate(fromMigration);
@@ -95,8 +95,8 @@ public class DatabaseTests : TestDb
     [Fact, Trait("HPF", "HPF-025")]
     public void Interrupted_upgrade_leaves_the_old_database_usable_and_can_be_finished()
     {
-        File.Delete(AppDbContext.DbPath);
         SqliteConnection.ClearAllPools();
+        File.Delete(AppDbContext.DbPath);
         string before;
         using (var db = new AppDbContext())
         {
@@ -213,7 +213,7 @@ public class DatabaseTests : TestDb
             for (int i = 0; i < 3000; i++) db.Clients.Add(new Client { Company = "Client " + i });
             for (int i = 0; i < 3000; i++)
             {
-                var d = new Document { Type = DocType.Invoice, Number = 2601000 + i, CustomerName = "C" + i, Date = new DateTime(2026, 1 + i % 12, 1 + i % 28) };
+                var d = new Document { Type = DocType.Invoice, Number = 2601000 + i, CustomerName = "C" + i, Status = "Sent", Date = new DateTime(2026, 1 + i % 12, 1 + i % 28) };
                 d.Items.Add(new DocItem { Description = "Work", Qty = 1 + i % 5, Rate = 100 });
                 if (i % 2 == 0) d.Payments.Add(new Payment { Amount = 50, Date = d.Date });
                 db.Documents.Add(d);

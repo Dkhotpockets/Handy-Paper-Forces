@@ -245,35 +245,15 @@ public partial class GanttChartControl : UserControl
 
             if (t.Segments.Count > 0 && t.Source is not ProjectTaskViewModel)
             {
-                bool split = false;
-                double prevRight = double.NaN;
                 foreach (var g in t.Segments.OrderBy(g => g.Start))
                 {
-                    double sx, sw;
-                    // A split task's parts are drawn at their exact times, so the time between them shows.
-                    if (split) { sx = XT(g.Start); sw = Math.Max(3, XT(g.End) - sx); }
-                    else { sx = X(g.Start); sw = Math.Max(_dayWidth * 0.6, X(g.End) - X(g.Start) + _dayWidth - 2); }
-                    // Dotted line (....) over the time between the parts of a split task.
-                    if (split && !double.IsNaN(prevRight) && sx > prevRight + 1)
-                        RootCanvas.Children.Add(new Line
-                        {
-                            X1 = prevRight + 1, X2 = sx - 1, Y1 = y + RowHeight / 2, Y2 = y + RowHeight / 2,
-                            Stroke = Res("DarkBrush"), StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 0.1, 2.5 },
-                            StrokeDashCap = PenLineCap.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
-                            ToolTip = "Not being worked between these parts",
-                        });
-                    var fill = split ? (Hex(g.Color) ?? StatusBrush(t) ?? accent) : (Hex(g.Color) ?? accent);
-                    var seg = new Rectangle { Width = sw, Height = RowHeight - 6, Fill = fill, Opacity = 0.85, RadiusX = 3, RadiusY = 3, ToolTip = g.Tip, Stroke = t.Critical && split ? Orange : null, StrokeThickness = t.Critical && split ? 1.5 : 0 };
+                    var sx = X(g.Start);
+                    var sw = Math.Max(_dayWidth * 0.6, X(g.End) - X(g.Start) + _dayWidth - 2);
+                    var fill = Hex(g.Color) ?? accent;
+                    var seg = new Rectangle { Width = sw, Height = RowHeight - 6, Fill = fill, Opacity = 0.85, RadiusX = 3, RadiusY = 3, ToolTip = g.Tip };
                     Canvas.SetLeft(seg, sx);
                     Canvas.SetTop(seg, y + 3);
-                    if (split && BarClicked != null)
-                    {
-                        var clickRow = t;
-                        seg.Cursor = System.Windows.Input.Cursors.Hand;
-                        seg.MouseLeftButtonUp += (_, me) => { me.Handled = true; BarClicked?.Invoke(clickRow); };
-                    }
                     RootCanvas.Children.Add(seg);
-                    prevRight = sx + sw;
                 }
                 continue;
             }
@@ -648,7 +628,15 @@ public partial class GanttChartControl : UserControl
     private void PopOut_Click(object sender, RoutedEventArgs e)
     {
         var owner = Window.GetWindow(this);
-        var chart = new GanttChartControl();
+        var chart = new GanttChartControl
+        {
+            AllowEditing = AllowEditing,
+            BarClicked = BarClicked,
+            RowDoubleClicked = RowDoubleClicked,
+            SegmentClicked = SegmentClicked,
+        };
+        if (TasksEdited != null)
+            chart.TasksEdited += () => { TasksEdited.Invoke(); chart.RenderRows(_lastRows, _emptyText); };
         chart.PopOutButton.Visibility = Visibility.Collapsed;
         var w = new Window
         {

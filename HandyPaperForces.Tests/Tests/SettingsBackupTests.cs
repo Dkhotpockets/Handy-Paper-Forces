@@ -63,7 +63,7 @@ public class SettingsBackupTests : TestDb
     }
 
     [Fact, Trait("HPF", "HPF-112"), Trait("HPF", "HPF-111")]
-    public void Backup_taken_while_someone_is_saving_is_complete_and_readable()
+    public async Task Backup_taken_while_someone_is_saving_is_complete_and_readable()
     {
         File.WriteAllText(Path.Combine(AppDbContext.FilesFolder, "receipt.txt"), "receipt");
         using var stop = new CancellationTokenSource();
@@ -81,11 +81,11 @@ public class SettingsBackupTests : TestDb
         });
         // Back up only once the other "user" is really saving (on a busy machine the first save can be slow).
         var until = DateTime.Now.AddSeconds(20);
-        while (Volatile.Read(ref saves) == 0 && DateTime.Now < until) Thread.Sleep(20);
-        Thread.Sleep(100);
+        while (Volatile.Read(ref saves) == 0 && DateTime.Now < until) await Task.Delay(20);
+        await Task.Delay(100);
         var zip = BackupService.BackupNow("test");
         stop.Cancel();
-        var written = writer.Result;
+        var written = await writer;
         Assert.True(written > 0);
         Assert.EndsWith("-test.zip", zip);
         Assert.NotNull(BackupService.GetLastBackupDate());

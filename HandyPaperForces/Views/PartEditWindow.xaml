@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HandyPaperForces.Views"
         Title="Part" Height="860" Width="760" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BgBrush}">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
@@ -40,7 +40,7 @@
                                 <ComboBox ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding PartType}"/>
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="Things made in-house are set up under House Parts." Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                        <TextBlock Text="Things made in-house are set up under House Parts." Foreground="{DynamicResource MutedBrush}" FontSize="11"/>
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Margin="10,0,0,0">
@@ -79,7 +79,7 @@
                         <Button Content="New transaction" Command="{Binding AdjustStockCommand}"/>
                     </StackPanel>
                     <TextBlock Text="{Binding StockSummary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding WhereUsed}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding WhereUsed}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"/>
 
                     <!-- Editable starting quantity, new parts only -->
                     <StackPanel Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
@@ -92,7 +92,7 @@
                                Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}}"/>
 
                     <DataGrid ItemsSource="{Binding Transactions}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="180">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="180">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=d}" Width="0.8*"/>
                             <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="0.8*"/>

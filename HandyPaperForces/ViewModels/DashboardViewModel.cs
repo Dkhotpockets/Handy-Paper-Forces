@@ -151,15 +151,15 @@ public class DashboardViewModel : ViewModelBase
         var allDocs = db.Documents.Include(d => d.Items).Include(d => d.Payments).ToList()
             .Where(d => canDocs || (d.Type == DocType.Invoice ? ShowInvoiceMoney : d.Type == DocType.Estimate ? Services.PageAccess.CanOpen("estimates") : false))
             .ToList();
-        var allInvoices = allDocs.Where(d => d.Type == DocType.Invoice).ToList();
-        var invoices = allInvoices.Where(d => d.Balance > 0).ToList();
+        var allInvoices = allDocs.Where(d => d.Type == DocType.Invoice && !Services.FinanceData.IsVoidOrCancelled(d)).ToList();
+        var invoices = allInvoices.Where(d => Services.FinanceData.IsReceivable(d) && d.Balance > 0).ToList();
         TotalOutstandingAR = invoices.Sum(d => d.Balance);
         OverdueInvoiceCount = invoices.Count(d => d.IsOverdue);
         InvoicedThisMonth = allInvoices.Where(d => d.Date.Year == today.Year && d.Date.Month == today.Month).Sum(d => d.Total);
-        PaidThisMonth = allInvoices.SelectMany(d => d.Payments).Where(p => p.Date.Year == today.Year && p.Date.Month == today.Month).Sum(p => p.Amount);
+        PaidThisMonth = allInvoices.SelectMany(d => d.Payments).Where(p => Services.FinanceData.IsCashPayment(p) && p.Date.Year == today.Year && p.Date.Month == today.Month).Sum(p => p.Amount);
         ExpensesThisMonth = db.Expenses.Where(e => e.Date.Year == today.Year && e.Date.Month == today.Month).AsEnumerable().Sum(e => e.Amount);
         var company = db.Companies.Find(1);
-        CompanyNameUpper = (string.IsNullOrWhiteSpace(company?.BannerLabel) ? company?.Name ?? "Handy Force LLC" : company!.BannerLabel).ToUpperInvariant();
+        CompanyNameUpper = (string.IsNullOrWhiteSpace(company?.BannerLabel) ? company?.Name ?? "Mettle Shop Manager" : company!.BannerLabel).ToUpperInvariant();
         static string Or(string? v, string d) => string.IsNullOrWhiteSpace(v) ? d : v.Trim();
         BannerLine1 = Or(company?.BannerLine1, DefaultLine1);
         BannerLine2 = company != null && company.BannerLine2 == "-" ? "" : Or(company?.BannerLine2, DefaultLine2);
@@ -177,18 +177,22 @@ public class DashboardViewModel : ViewModelBase
         RecentDocuments.Clear();
         foreach (var d in allDocs.OrderByDescending(d => d.Date).ThenByDescending(d => d.Id).Take(8)) RecentDocuments.Add(d);
 
-        LowStockPartsCount = db.Parts.Count(p => p.ReorderPoint > 0 && p.QuantityOnHand <= p.ReorderPoint);
+        LowStockPartsCount = new StockCalculator(db).Items.Values.Count(i => i.SuggestedQty > 0);
 
         OpenWorkOrdersCount = db.WorkOrders.Count(w => w.Status != "Completed" && w.Status != "Cancelled");
 
         OpenPurchaseOrdersCount = db.PurchaseOrders.Count(po => po.Status != "Received" && po.Status != "Cancelled" && po.Status != "Closed");
 
-        // Tax set-aside: Settings > General "% of net cash" applied to this year's cash in minus expenses.
+        // Tax set-aside: matches Reports > Tax Planning (this year's cash in minus expenses, finalized payroll, and mileage deduction).
         var yearStart = new DateTime(today.Year, 1, 1);
-        var cashIn = db.Payments.Where(p => p.Date >= yearStart).AsEnumerable().Sum(p => p.Amount);
-        var cashOut = db.Expenses.Where(e => e.Date >= yearStart).AsEnumerable().Sum(e => e.Amount);
-        var pct = db.Companies.AsEnumerable().Select(c => c.TaxSetAsidePct).FirstOrDefault();
-        TaxSetAside = Math.Max(0, cashIn - cashOut) * pct / 100m;
+        var nextYearStart = new DateTime(today.Year + 1, 1, 1);
+        var cashIn = db.Payments.Where(p => p.Date >= yearStart && p.Date < nextYearStart && p.Method != Services.CreditService.Method).AsEnumerable().Sum(p => p.Amount);
+        var cashOut = db.Expenses.Where(e => e.Date >= yearStart && e.Date < nextYearStart).AsEnumerable().Sum(e => e.Amount);
+        var payrollOut = db.PayrollRuns.Include(r => r.Items).Where(r => r.Status == "Finalized" && r.RunDate >= yearStart && r.RunDate < nextYearStart).AsEnumerable().Sum(r => r.TotalGrossPay);
+        var mRate = company?.MileageRate ?? 0.67m;
+        var mileageDed = db.MileageEntries.Where(m => m.Date >= yearStart && m.Date < nextYearStart).AsEnumerable().Sum(m => m.Miles * (m.RatePerMile > 0 ? m.RatePerMile : mRate));
+        var pct = company?.TaxSetAsidePct ?? 0m;
+        TaxSetAside = Math.Round(Math.Max(0, cashIn - cashOut - payrollOut - mileageDed) * pct / 100m, 2, MidpointRounding.AwayFromZero);
         TaxSetAsideLabel = $"Set aside for taxes ({pct:0.#}% of {today.Year} net cash)";
 
         OpenReservationsCount = db.PartReservations.Count(r => r.Status == "Open");
@@ -196,8 +200,11 @@ public class DashboardViewModel : ViewModelBase
         UpcomingTasks.Clear();
         var weekOut = today.AddDays(7);
         var tasks = db.ProjectTasks.Include(t => t.Project)
-            .Where(t => t.StartDate >= today && t.StartDate <= weekOut)
+            .Where(t => !t.IsPhase && t.StartDate >= today && t.StartDate <= weekOut
+                        && t.Project != null && t.Project.Status != "Completed" && t.Project.Status != "Cancelled")
             .OrderBy(t => t.StartDate)
+            .AsEnumerable()
+            .Where(t => !Services.ShopScheduler.IsFinished(t))
             .ToList();
         if (!ShowTasks) tasks.Clear();
         foreach (var t in tasks)

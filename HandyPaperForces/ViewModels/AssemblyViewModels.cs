@@ -177,7 +177,6 @@ public class AssemblyEditViewModel : ViewModelBase
     public RelayCommand RemoveTaskCommand { get; }
     public RelayCommand MoveTaskUpCommand { get; }
     public RelayCommand MoveTaskDownCommand { get; }
-    public RelayCommand GenerateTasksCommand { get; }
 
     // Order operations normally happen in on the shop floor.
 
@@ -219,7 +218,6 @@ public class AssemblyEditViewModel : ViewModelBase
         RemoveTaskCommand = new RelayCommand(() => { if (SelectedTask != null) Tasks.Remove(SelectedTask); Totals(); }, () => SelectedTask != null);
         MoveTaskUpCommand = new RelayCommand(() => Move(-1), () => SelectedTask != null && Tasks.IndexOf(SelectedTask) > 0);
         MoveTaskDownCommand = new RelayCommand(() => Move(1), () => SelectedTask != null && Tasks.IndexOf(SelectedTask) < Tasks.Count - 1);
-        GenerateTasksCommand = new RelayCommand(GenerateTasks, () => Components.Count > 0);
         AddSubCommand = new RelayCommand(() =>
         {
             if (PickedSub == null) return;
@@ -271,25 +269,6 @@ public class AssemblyEditViewModel : ViewModelBase
         var keep = SelectedTask;
         Tasks.Move(i, j);
         SelectedTask = keep;
-    }
-
-    /// <summary>One task per operation (Cut, Weld, Paint...), hours = sum of that operation's component minutes.</summary>
-    private void GenerateTasks()
-    {
-        if (Tasks.Count > 0 && MessageBox.Show("Replace the current task list with one task per operation, using the component times?",
-                "Generate tasks", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-            return;
-        Tasks.Clear();
-        // One task per step (a component's own steps, or its main operation), in shop order.
-        var groups = Components.SelectMany(c => c.Component.Breakdown().Select(b => (b.Step, Minutes: b.Minutes * c.Quantity)))
-            .GroupBy(x => x.Step)
-            .OrderBy(g => AssemblyPlanner.StepRank(g.Key));
-        foreach (var g in groups)
-        {
-            var hours = Math.Round(g.Sum(x => x.Minutes) / 60m, 2, System.MidpointRounding.AwayFromZero);
-            AddTaskRow(g.Key, hours <= 0 ? 0.25m : hours);
-        }
-        Totals();
     }
 
     public string? Save()

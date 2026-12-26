@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HandyPaperForces.Views"
         Title="House Part" Height="900" Width="900" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BgBrush}">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
@@ -59,7 +59,7 @@
                     <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Text="{Binding RollCost, StringFormat=C}" Style="{StaticResource MetricNum}"/><TextBlock Text="Cost to make (BOM roll-up)" Style="{StaticResource MetricLbl}"/></StackPanel></Border>
                     <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Text="{Binding LeadDays, StringFormat={}{0} d}" Style="{StaticResource MetricNum}"/><TextBlock Text="Lead time" Style="{StaticResource MetricLbl}"/></StackPanel></Border>
                 </WrapPanel>
-                <TextBlock Text="{Binding WhereUsed}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding WhereUsed}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
 
                 <TextBlock Text="Work instructions &amp; notes" FontSize="16" FontWeight="Bold" Margin="0,12,0,4"/>
                 <TextBox Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}" Height="100" TextWrapping="Wrap" AcceptsReturn="True"
@@ -84,7 +84,7 @@
                         <Button Content="Copy this BOM to..." Click="CopyBom_Click"/>
                     </WrapPanel>
                     <DataGrid ItemsSource="{Binding BomItems}" SelectedItem="{Binding SelectedBomItem}"
-                              AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="{StaticResource SurfaceBrush}"
+                              AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="{DynamicResource SurfaceBrush}"
                               GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="160">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Component" Binding="{Binding ComponentLabel}" Width="3*"/>
@@ -112,7 +112,7 @@
                                Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}}"/>
 
                     <DataGrid ItemsSource="{Binding Transactions}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="150">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="150">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=d}" Width="0.8*"/>
                             <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="0.8*"/>
@@ -131,7 +131,7 @@
                     <Button Content="Make more" Style="{StaticResource AccentButton}" Command="{Binding MakeMoreCommand}" Margin="8,0,8,8"/>
                 </WrapPanel>
                 <DataGrid ItemsSource="{Binding MakeOrders}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                          Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="150">
+                          Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="150">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Work order" Binding="{Binding Number, StringFormat=WO:{0}}" Width="0.7*"/>
                         <DataGridTextColumn Header="Quantity" Binding="{Binding MakeQty, StringFormat={}{0:0.##}}" Width="0.6*"/>
@@ -145,10 +145,10 @@
                 <WrapPanel>
                     <TextBlock Text="Build quantity" VerticalAlignment="Center" Margin="0,0,6,8"/>
                     <TextBox Text="{Binding BuildQty, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
-                    <TextBlock Text="Uses the saved bill of materials (save after changing it)." Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,8"/>
+                    <TextBlock Text="Uses the saved bill of materials (save after changing it)." Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,8"/>
                 </WrapPanel>
                 <DataGrid ItemsSource="{Binding Explosion}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                          Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="200">
+                          Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="200">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Level" Binding="{Binding Level}" Width="0.4*"/>
                         <DataGridTextColumn Header="Part" Binding="{Binding Indent}" Width="3*" FontFamily="Consolas"/>
@@ -158,7 +158,7 @@
                 </DataGrid>
                 <TextBlock Text="Parts needed vs. available" FontWeight="Bold" Margin="0,10,0,4"/>
                 <DataGrid ItemsSource="{Binding Needs}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                          Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="200">
+                          Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MaxHeight="200">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Part" Binding="{Binding Label}" Width="3*"/>
                         <DataGridTextColumn Header="Required" Binding="{Binding Need, StringFormat={}{0:0.###}}" Width="0.7*"/>

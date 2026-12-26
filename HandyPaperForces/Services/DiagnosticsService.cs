@@ -58,7 +58,8 @@ public static class DiagnosticsService
 
     public static void Export(Window? owner)
     {
-        var dlg = new SaveFileDialog { Title = "Export diagnostics", FileName = "handy-paper-forces-diagnostics.txt", Filter = "Text file (*.txt)|*.txt" };
+        if (!CurrentSession.RequireAdmin("export diagnostics")) return;
+        var dlg = new SaveFileDialog { Title = "Export diagnostics", FileName = "mettle-shop-manager-diagnostics.txt", Filter = "Text file (*.txt)|*.txt" };
         if (dlg.ShowDialog(owner) != true) return;
         SafeFile.WriteText(dlg.FileName, Build());
         MessageBox.Show(owner!, $"Saved to {dlg.FileName}.\n\nSend this file along when you report a problem.", "Export diagnostics",
@@ -67,6 +68,7 @@ public static class DiagnosticsService
 
     public static void OpenLogsFolder()
     {
+        if (!CurrentSession.RequireAdmin("open the logs folder")) return;
         var dir = AppDbContext.DataFolder;
         Directory.CreateDirectory(dir);
         if (File.Exists(LogFile)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{LogFile}\"") { UseShellExecute = true });
@@ -75,10 +77,18 @@ public static class DiagnosticsService
 
     public static void About(Window? owner)
     {
-        var r = MessageBox.Show(owner!,
-            $"Mettle Shop Manager\nVersion {UpdateService.CurrentVersion}\n\nData folder: {AppDbContext.DataFolder}\nBackup folder: {BackupService.BackupsFolder}\n\n" +
-            "Export a diagnostics file for troubleshooting now?",
-            "About Mettle Shop Manager", MessageBoxButton.YesNo, MessageBoxImage.Information);
-        if (r == MessageBoxResult.Yes) Export(owner);
+        if (CurrentSession.IsAdmin)
+        {
+            var r = MessageBox.Show(owner!,
+                $"Mettle Shop Manager\nVersion {UpdateService.CurrentVersion}\n\nData folder: {AppDbContext.DataFolder}\nBackup folder: {BackupService.BackupsFolder}\n\n" +
+                "Export a diagnostics file for troubleshooting now?",
+                "About Mettle Shop Manager", MessageBoxButton.YesNo, MessageBoxImage.Information);
+            if (r == MessageBoxResult.Yes) Export(owner);
+        }
+        else
+        {
+            MessageBox.Show(owner!, $"Mettle Shop Manager\nVersion {UpdateService.CurrentVersion}",
+                "About Mettle Shop Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
     }
 }

@@ -8,8 +8,8 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="RFQs" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}" Margin="0,0,0,4"/>
-        <TextBlock Grid.Row="1" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
+        <TextBlock Grid.Row="0" Text="RFQs" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,4"/>
+        <TextBlock Grid.Row="1" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
                    Text="Requests for quotation: ask vendors to price a scope of work, compare their quotes, then award and turn the winner into a purchase order."/>
         <WrapPanel Grid.Row="2"  Margin="0,0,0,12">
             <Button Content="+ RFQ" Style="{StaticResource AccentButton}" Command="{Binding NewCommand}"/>

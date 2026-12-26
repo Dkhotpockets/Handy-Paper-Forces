@@ -4,8 +4,8 @@
              xmlns:c="clr-namespace:HandyPaperForces.Controls">
     <UserControl.Resources>
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="16"/>
@@ -14,10 +14,10 @@
         <Style x:Key="Num" TargetType="TextBlock">
             <Setter Property="FontSize" Value="22"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Foreground" Value="{StaticResource DarkBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DarkBrush}"/>
         </Style>
         <Style x:Key="Lbl" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
@@ -32,8 +32,8 @@
                     <Button Content="&#x2192;" Click="Next_Click" Margin="0"/>
                 </WrapPanel>
                 <StackPanel>
-                    <TextBlock Text="FINANCIAL TRACKING" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"/>
-                    <TextBlock Text="Money overview" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}"/>
+                    <TextBlock Text="FINANCIAL TRACKING" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/>
+                    <TextBlock Text="Money overview" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}"/>
                 </StackPanel>
             </DockPanel>
 

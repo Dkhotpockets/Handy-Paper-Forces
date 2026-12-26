@@ -8,8 +8,8 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <StackPanel>
-            <TextBlock Text="MANUFACTURING" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"/>
-            <TextBlock Text="Inventory" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}" Margin="0,0,0,10"/>
+            <TextBlock Text="PURCHASING &amp; INVENTORY" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/>
+            <TextBlock Text="Inventory" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,10"/>
         </StackPanel>
         <WrapPanel Grid.Row="1" x:Name="Metrics"/>
         <TabControl Grid.Row="2">
@@ -18,13 +18,13 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <WrapPanel>
                         <Button Content="+ New transaction" Style="{StaticResource AccentButton}" Click="NewTx_Click" Margin="0,0,8,8"/>
-                        <Button Content="Export stock CSV" Click="StockCsv_Click" Margin="0,0,8,8" ToolTip="Old Stock tab export: on hand, allocated, available, on order, reorder point, average cost and value"/>
+                        <Button Content="Export stock CSV" Click="StockCsv_Click" Margin="0,0,8,8" ToolTip="Export on hand, allocated, available, on order, reorder point, average cost, and value to CSV"/>
                         <TextBlock Text="Search" VerticalAlignment="Center" Margin="8,0,6,8"/>
                         <TextBox x:Name="SearchBox" Width="200" TextChanged="Filter_Changed"/>
                         <CheckBox x:Name="ShortOnly" Content="Short or below reorder point only" VerticalAlignment="Center" Margin="10,0,0,8" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
                     </WrapPanel>
                     <DataGrid Grid.Row="1" x:Name="StockGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" MouseDoubleClick="StockGrid_DoubleClick">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" MouseDoubleClick="StockGrid_DoubleClick">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="PART" Binding="{Binding Number}" Width="0.8*"/>
                             <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="1.6*"/>
@@ -45,12 +45,12 @@
                 <Grid Margin="0,8,0,0">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <StackPanel>
-                        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,6"
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6"
                                    Text="Items where available + on order is below the reorder point. Bought parts go on draft purchase orders grouped by preferred vendor; house parts get work orders to make them."/>
                         <Button Content="Create purchase orders / work orders" Style="{StaticResource AccentButton}" Click="Order_Click" HorizontalAlignment="Left"/>
                     </StackPanel>
                     <DataGrid Grid.Row="1" x:Name="ReorderGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="PART" Binding="{Binding Label}" Width="2*"/>
                             <DataGridTextColumn Header="TYPE" Binding="{Binding TypeLabel}" Width="0.6*"/>
@@ -76,7 +76,7 @@
                         <Button Content="Export CSV" Click="Csv_Click" Margin="10,0,0,8"/>
                     </WrapPanel>
                     <DataGrid Grid.Row="1" x:Name="TxGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="DATE" Binding="{Binding Date, StringFormat=d}" Width="0.7*"/>
                             <DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="0.7*"/>
@@ -95,7 +95,7 @@
                 <Grid Margin="0,8,0,0">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <StackPanel>
-                        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,6"
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6"
                                    Text="When more was used or shipped than was on hand, what was there went out and the rest waits here. Receiving the part fills these oldest first. Open backorders count against Available, so they show up in Reorder suggestions."/>
                         <WrapPanel>
                             <Button Content="Fill from stock now" Style="{StaticResource AccentButton}" Click="FillBackorder_Click" Margin="0,0,8,8"/>
@@ -104,7 +104,7 @@
                         </WrapPanel>
                     </StackPanel>
                     <DataGrid Grid.Row="1" x:Name="BackorderGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                              Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal">
+                              Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="DATE" Binding="{Binding Date, StringFormat=d}" Width="0.7*"/>
                             <DataGridTextColumn Header="PART" Binding="{Binding Part}" Width="1.8*"/>

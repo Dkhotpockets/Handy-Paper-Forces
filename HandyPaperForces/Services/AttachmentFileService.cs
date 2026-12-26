@@ -43,15 +43,32 @@ public static class AttachmentFileService
 
     public static string FullPath(string relativePath) => Path.Combine(AppDbContext.FilesFolder, relativePath);
 
-    /// <summary>True when a stored path really points inside the files folder (a damaged or edited
-    /// database could hold "..\..\" paths pointing anywhere on the PC).</summary>
+    /// <summary>True when a stored path really points inside the files folder and does not escape via
+    /// traversal or NTFS symlinks/junctions.</summary>
     public static bool IsInsideStorage(string relativePath)
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(relativePath)) return false;
             var root = Path.GetFullPath(AppDbContext.FilesFolder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             var full = Path.GetFullPath(FullPath(relativePath));
-            return full.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+            var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!full.StartsWith(root, cmp)) return false;
+            if (File.Exists(full) && (new FileInfo(full).Attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                var target = new FileInfo(full).ResolveLinkTarget(returnFinalTarget: true);
+                if (target == null || !Path.GetFullPath(target.FullName).StartsWith(root, cmp)) return false;
+            }
+            var dir = Path.GetDirectoryName(full);
+            while (!string.IsNullOrEmpty(dir) && dir.Length >= root.TrimEnd(Path.DirectorySeparatorChar).Length)
+            {
+                if (Directory.Exists(dir) && (new DirectoryInfo(dir).Attributes & FileAttributes.ReparsePoint) != 0)
+                    return false;
+                var parent = Path.GetDirectoryName(dir);
+                if (parent == dir) break;
+                dir = parent;
+            }
+            return true;
         }
         catch { return false; }
     }

@@ -22,7 +22,11 @@ public static class EditConflict
             using var db = new AppDbContext();
             return db.Set<T>().Where(e => e.Id == i).Select(e => (int?)e.Version).FirstOrDefault();
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            ErrorLog.Append(AppDbContext.DataFolder, $"EditConflict.CurrentVersion<{typeof(T).Name}>({i}): {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>True when it's OK to save. Also arms EF's concurrency check against <paramref name="loadedVersion"/>
@@ -31,9 +35,15 @@ public static class EditConflict
     {
         if (entity.Id == 0 || loadedVersion is not int loaded) return true;
         var entry = db.Entry(entity);
-        if (entity.Version == loaded || entity.ChangedSession == AppDbContext.SessionId)
+        if (entity.Version == loaded)
         {
-            return true; // EF already uses the version it just read as the concurrency value
+            entry.Property(nameof(IVersioned.Version)).OriginalValue = loaded;
+            return true;
+        }
+        if (entity.ChangedSession == AppDbContext.SessionId)
+        {
+            entry.Property(nameof(IVersioned.Version)).OriginalValue = entity.Version;
+            return true;
         }
 
         var when = entity.ChangedAt is DateTime t ? (t.Date == DateTime.Today ? t.ToString("t") : t.ToString("g")) : "a moment ago";
@@ -45,7 +55,12 @@ public static class EditConflict
         var r = owner != null
             ? MessageBox.Show(owner, msg, "Changed by someone else", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
             : MessageBox.Show(msg, "Changed by someone else", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        return r == MessageBoxResult.Yes;
+        if (r == MessageBoxResult.Yes)
+        {
+            entry.Property(nameof(IVersioned.Version)).OriginalValue = entity.Version;
+            return true;
+        }
+        return false;
     }
 
     public const string NotSaved = "Not saved: someone else changed this record. Close and reopen it to see their changes.";

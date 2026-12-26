@@ -27,8 +27,9 @@ public static class DocumentConversion
     /// <summary>Saves a work order for the estimate: labor lines become its tasks, material lines its materials list.</summary>
     public static WorkOrder ToWorkOrder(AppDbContext db, Document est)
     {
-        var work = est.Items.Where(i => i.Category != "Material" && !string.IsNullOrWhiteSpace(i.Description)).ToList();
-        var mats = est.Items.Where(i => i.Category == "Material" && !string.IsNullOrWhiteSpace(i.Description)).ToList();
+        static bool IsMaterial(string? c) => c is "Material" or "Materials";
+        var work = est.Items.Where(i => !IsMaterial(i.Category) && !string.IsNullOrWhiteSpace(i.Description)).ToList();
+        var mats = est.Items.Where(i => IsMaterial(i.Category) && !string.IsNullOrWhiteSpace(i.Description)).ToList();
         var wo = new WorkOrder
         {
             Number = DocNumbers.Next(db.UsedNumbers("WorkOrder")),

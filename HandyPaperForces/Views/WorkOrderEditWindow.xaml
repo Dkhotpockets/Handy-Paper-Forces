@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Name="Root"
         Title="Work Order" Height="880" Width="1000" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BgBrush}">
     <Window.Resources>
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="16"/>
@@ -27,13 +27,13 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,10">
-            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedBrush}">
+            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}">
                 <Run Text="{Binding Status, Mode=OneWay}"/><Run Text=" WORK ORDER  "/><Run Text="{Binding SourceText, Mode=OneWay}"/>
             </TextBlock>
-            <TextBlock FontSize="22" FontWeight="Bold" Foreground="{StaticResource DarkBrush}">
-                <Run Text="Work Order WO:"/><Run Text="{Binding Number, Mode=OneWay}" Foreground="{StaticResource AccentBrush}"/>
+            <TextBlock FontSize="22" FontWeight="Bold" Foreground="{DynamicResource DarkBrush}">
+                <Run Text="Work Order WO:"/><Run Text="{Binding Number, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}"/>
             </TextBlock>
-            <Border Background="{StaticResource ChipBrush}" CornerRadius="6" Padding="10,6" Margin="0,6,0,0"
+            <Border Background="{DynamicResource ChipBrush}" CornerRadius="6" Padding="10,6" Margin="0,6,0,0"
                     Visibility="{Binding HasMakeNote, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock Text="{Binding MakeNote}" TextWrapping="Wrap"/>
             </Border>
@@ -52,7 +52,7 @@
                             <TextBox Text="{Binding Job, UpdateSourceTrigger=PropertyChanged}" Height="44" TextWrapping="Wrap" AcceptsReturn="True"/>
                             <Label Content="Project"/>
                             <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name"/>
-                            <TextBlock Text="{Binding InvoiceText}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
+                            <TextBlock Text="{Binding InvoiceText}" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Border>
                     <Border Grid.Column="2" Style="{StaticResource Card}">
@@ -104,8 +104,8 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Employee time" Style="{StaticResource H2}"/>
-                        <TextBlock Text="{Binding LaborRatesText}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6"/>
-                        <TextBlock Text="Save this work order first, then you can add employee time to it." FontStyle="Italic" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="{Binding LaborRatesText}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6"/>
+                        <TextBlock Text="Save this work order first, then you can add employee time to it." FontStyle="Italic" Foreground="{DynamicResource MutedBrush}"
                                    Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"/>
                         <Grid IsEnabled="{Binding IsSaved}">
                             <Grid.ColumnDefinitions>
@@ -155,7 +155,7 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Photos" Style="{StaticResource H2}"/>
-                        <TextBlock Text="Save this work order first, then you can add photos." FontStyle="Italic" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="Save this work order first, then you can add photos." FontStyle="Italic" Foreground="{DynamicResource MutedBrush}"
                                    Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"/>
                         <WrapPanel  Margin="0,0,0,6">
                             <Button Content="+ Before photos" Command="{Binding AddBeforePhotosCommand}"/>
@@ -184,7 +184,7 @@
                         <TextBlock Text="Customer sign-off" Style="{StaticResource H2}"/>
                         <Image Source="{Binding SignaturePreview}" Height="80" HorizontalAlignment="Left"
                                Visibility="{Binding HasSignature, Converter={StaticResource BoolToVisibility}}"/>
-                        <TextBlock Text="{Binding SignedOn, StringFormat=Signed {0:d}}" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="{Binding SignedOn, StringFormat=Signed {0:d}}" Foreground="{DynamicResource MutedBrush}"
                                    Visibility="{Binding HasSignature, Converter={StaticResource BoolToVisibility}}"/>
                         <WrapPanel  Margin="0,6,0,0">
                             <Button Content="Capture signature" Command="{Binding SignCommand}"/>

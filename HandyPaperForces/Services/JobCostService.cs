@@ -88,12 +88,12 @@ public class JobCostData
         {
             if (t.WorkOrderId is int w && invByWo.TryGetValue(w, out var inv)) Add(labDirect, inv.Id, Cost(t));
             else if (TimeProject(t) is int p) Add(poolL, p, Cost(t));
-            else { r.OrphanEntries++; r.OrphanHours += t.Hours; }
+            else if (t.ClockIn.Year == year) { r.OrphanEntries++; r.OrphanHours += t.Hours; }
         }
         var projTotals = invoices.Where(d => d.ProjectId != null).GroupBy(d => d.ProjectId!.Value).ToDictionary(g => g.Key, g => g.Sum(d => d.Subtotal));
         var projCounts = invoices.Where(d => d.ProjectId != null).GroupBy(d => d.ProjectId!.Value).ToDictionary(g => g.Key, g => g.Count());
 
-        foreach (var d in invoices.Where(d => d.Date.Year == year))
+        foreach (var d in invoices.Where(d => d.Date.Year == year && !FinanceData.IsVoidOrCancelled(d)))
         {
             var exp = expDirect.TryGetValue(d.Id, out var a) ? a : 0;
             var lab = labDirect.TryGetValue(d.Id, out var b) ? b : 0;
@@ -110,9 +110,9 @@ public class JobCostData
 
         foreach (var p in db.Projects.Include(p => p.Client).ToList())
         {
-            var billed = invoices.Where(d => d.ProjectId == p.Id).ToList();
-            var exp = expenses.Where(e => ExpProject(e) == p.Id).Sum(e => e.Amount);
-            var labT = time.Where(t => TimeProject(t) == p.Id).ToList();
+            var billed = invoices.Where(d => d.ProjectId == p.Id && d.Date.Year == year && !FinanceData.IsVoidOrCancelled(d)).ToList();
+            var exp = expenses.Where(e => ExpProject(e) == p.Id && e.Date.Year == year).Sum(e => e.Amount);
+            var labT = time.Where(t => TimeProject(t) == p.Id && t.ClockIn.Year == year).ToList();
             var row = new ProjectCostRow
             {
                 Project = p.Name, Client = p.Client?.Name ?? "", Billed = billed.Sum(d => d.Subtotal), Received = billed.Sum(d => d.AmountPaid),
@@ -121,7 +121,7 @@ public class JobCostData
             if (row.Billed != 0 || row.Expenses != 0 || row.Labor != 0) r.Projects.Add(row);
         }
 
-        foreach (var g in time.Where(t => t.WorkOrderId != null).GroupBy(t => t.WorkOrderId!.Value))
+        foreach (var g in time.Where(t => t.WorkOrderId != null && t.ClockIn.Year == year).GroupBy(t => t.WorkOrderId!.Value))
         {
             if (invByWo.ContainsKey(g.Key) || !woById.TryGetValue(g.Key, out var wo)) continue;
             r.UnbilledWorkOrders.Add(new UnbilledWoRow

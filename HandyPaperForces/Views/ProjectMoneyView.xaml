@@ -7,7 +7,7 @@
             <WrapPanel x:Name="Metrics"/>
 
             <TextBlock Text="Cash flow" FontSize="16" FontWeight="Bold" Margin="0,6,0,4"/>
-            <TextBlock Text="Running totals by month: money received vs. cash paid out (and labor, when shown in the ledger)." Foreground="{StaticResource MutedBrush}"/>
+            <TextBlock Text="Running totals by month: money received vs. cash paid out (and labor, when shown in the ledger)." Foreground="{DynamicResource MutedBrush}"/>
             <c:LineChart x:Name="Chart" Height="230" Margin="0,6,0,10"/>
 
             <TextBlock Text="Cash-flow ledger" FontSize="16" FontWeight="Bold" Margin="0,6,0,6"/>
@@ -27,12 +27,12 @@
                 <Button Content="Print / PDF" Click="LedgerPdf_Click" ToolTip="Old 'Print preview' of the cash flow ledger"/>
             </WrapPanel>
             <DataGrid x:Name="LedgerGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                      Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="420">
+                      Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="420">
                 <DataGrid.GroupStyle>
                     <GroupStyle>
                         <GroupStyle.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Name}" FontWeight="Bold" Padding="4,6,0,2" Foreground="{StaticResource DarkBrush}"/>
+                                <TextBlock Text="{Binding Name}" FontWeight="Bold" Padding="4,6,0,2" Foreground="{DynamicResource DarkBrush}"/>
                             </DataTemplate>
                         </GroupStyle.HeaderTemplate>
                     </GroupStyle>
@@ -47,11 +47,11 @@
                     <DataGridTextColumn Header="BALANCE" Binding="{Binding Balance, StringFormat=C}" Width="0.9*"/>
                 </DataGrid.Columns>
             </DataGrid>
-            <TextBlock x:Name="LedgerTotals" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
+            <TextBlock x:Name="LedgerTotals" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
 
             <TextBlock Text="By month" FontSize="14" FontWeight="Bold" Margin="0,12,0,4"/>
             <DataGrid x:Name="MonthGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                      Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="220">
+                      Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="220">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="MONTH" Binding="{Binding Month}" Width="1.2*"/>
                     <DataGridTextColumn Header="MONEY IN" Binding="{Binding In, StringFormat=C}" Width="*"/>
@@ -61,9 +61,9 @@
             </DataGrid>
 
             <TextBlock Text="Expected cash" FontSize="16" FontWeight="Bold" Margin="0,16,0,4"/>
-            <TextBlock Text="Unpaid invoice balances coming in and unpaid purchase-order balances going out, starting from today's cash position." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+            <TextBlock Text="Unpaid invoice balances coming in and unpaid purchase-order balances going out, starting from today's cash position." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
             <DataGrid x:Name="ExpectedGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                      Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="220" Margin="0,6,0,0">
+                      Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="220" Margin="0,6,0,0">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="EXPECTED" Binding="{Binding DateText}" Width="0.8*"/>
                     <DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="1*"/>
@@ -74,11 +74,11 @@
                     <DataGridTextColumn Header="PROJECTED CASH" Binding="{Binding Balance, StringFormat=C}" Width="0.9*"/>
                 </DataGrid.Columns>
             </DataGrid>
-            <TextBlock x:Name="ExpectedEmpty" Text="Nothing outstanding." FontStyle="Italic" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
+            <TextBlock x:Name="ExpectedEmpty" Text="Nothing outstanding." FontStyle="Italic" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
 
             <TextBlock Text="Vendor payments" FontSize="16" FontWeight="Bold" Margin="0,16,0,4"/>
             <DataGrid x:Name="VendorGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                      Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="220" Margin="0,0,0,12">
+                      Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" MaxHeight="220" Margin="0,0,0,12">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="VENDOR" Binding="{Binding Name}" Width="2*"/>
                     <DataGridTextColumn Header="POs" Binding="{Binding Pos}" Width="0.5*"/>

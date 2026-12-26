@@ -22,6 +22,8 @@ public partial class ChangePasswordWindow : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var err = LoginViewModel.ChangePassword(_user.Id, _current, NewPasswordBox.Password, ConfirmBox.Password);
+        NewPasswordBox.Clear();
+        ConfirmBox.Clear();
         if (err != null) { ErrorText.Text = err; return; }
         DialogResult = true;
     }

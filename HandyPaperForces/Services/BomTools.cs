@@ -55,10 +55,20 @@ public static class BomTools
         using var db = new AppDbContext();
         var parts = db.Parts.ToDictionary(p => p.Id, p => $"{p.PartNumber} — {p.Name}");
         var houses = db.HouseParts.ToDictionary(p => p.Id, p => $"{p.PartNumber} — {p.Name}");
-        string Key(Line l) => l.PartId is int p ? "P" + p : "H" + l.HousePartId;
-        string Name(Line l) => l.PartId is int p ? (parts.TryGetValue(p, out var n) ? n : "(deleted part)") : l.HousePartId is int h && houses.TryGetValue(h, out var hn) ? hn : "(deleted part)";
-        var before = (JsonSerializer.Deserialize<List<Line>>(old.LinesJson) ?? new()).GroupBy(Key).ToDictionary(g => g.Key, g => g.First());
-        var now = CurrentLines(db, hpId).GroupBy(Key).ToDictionary(g => g.Key, g => g.First());
+        string Key(Line l) => (l.PartId is int p ? "P" + p : "H" + l.HousePartId) + "|" + (l.Reference ?? "").Trim().ToUpperInvariant();
+        string Name(Line l)
+        {
+            var baseName = l.PartId is int p ? (parts.TryGetValue(p, out var n) ? n : "(deleted part)") : l.HousePartId is int h && houses.TryGetValue(h, out var hn) ? hn : "(deleted part)";
+            return string.IsNullOrWhiteSpace(l.Reference) ? baseName : $"{baseName} [{l.Reference.Trim()}]";
+        }
+        static Dictionary<string, Line> Aggregate(IEnumerable<Line> src, Func<Line, string> keyFn)
+            => src.GroupBy(keyFn).ToDictionary(g => g.Key, g =>
+            {
+                var first = g.First();
+                return first with { Qty = g.Sum(x => x.Qty) };
+            });
+        var before = Aggregate(JsonSerializer.Deserialize<List<Line>>(old.LinesJson) ?? new(), Key);
+        var now = Aggregate(CurrentLines(db, hpId), Key);
         var rows = new List<DiffRow>();
         foreach (var (k, l) in now) if (!before.ContainsKey(k)) rows.Add(new("Added", Name(l), $"{l.Qty:0.###}", $"{l.ScrapPct:0.##}"));
         foreach (var (k, l) in before) if (!now.ContainsKey(k)) rows.Add(new("Removed", Name(l), $"{l.Qty:0.###}", $"{l.ScrapPct:0.##}"));
@@ -68,16 +78,42 @@ public static class BomTools
         return rows;
     }
 
-    /// <summary>Copies this part's BOM lines onto another house part (replacing its lines).</summary>
+    private static bool WouldCreateCycle(AppDbContext db, int parentHousePartId, int childHousePartId)
+    {
+        if (parentHousePartId == childHousePartId) return true;
+        var childrenOf = db.BomItems.Where(b => b.ComponentHousePartId != null)
+            .ToList()
+            .GroupBy(b => b.HousePartId)
+            .ToDictionary(g => g.Key, g => g.Select(b => b.ComponentHousePartId!.Value).ToList());
+        var seen = new HashSet<int>();
+        var stack = new Stack<int>();
+        stack.Push(childHousePartId);
+        while (stack.Count > 0)
+        {
+            var cur = stack.Pop();
+            if (cur == parentHousePartId) return true;
+            if (!seen.Add(cur)) continue;
+            if (childrenOf.TryGetValue(cur, out var kids))
+                foreach (var k in kids) stack.Push(k);
+        }
+        return false;
+    }
+
+    /// <summary>Copies this part's BOM lines onto another house part (replacing its lines, skipping any line that would create a cycle).</summary>
     public static int CopyTo(int fromId, int toId)
     {
         using var db = new AppDbContext();
         var lines = db.BomItems.Where(b => b.HousePartId == fromId).ToList();
         db.BomItems.RemoveRange(db.BomItems.Where(b => b.HousePartId == toId));
-        foreach (var b in lines.Where(b => b.ComponentHousePartId != toId))
+        int copied = 0;
+        foreach (var b in lines)
+        {
+            if (b.ComponentHousePartId is int chId && WouldCreateCycle(db, toId, chId)) continue;
             db.BomItems.Add(new BomItem { HousePartId = toId, ComponentPartId = b.ComponentPartId, ComponentHousePartId = b.ComponentHousePartId, Quantity = b.Quantity, ScrapPct = b.ScrapPct, Reference = b.Reference, Note = b.Note });
+            copied++;
+        }
         db.SaveChanges();
-        return lines.Count;
+        return copied;
     }
 
     /// <summary>Old "Import BOM CSV": columns parent, component, qty, scrap, reference (part numbers). Each parent's lines are replaced.</summary>
@@ -94,7 +130,7 @@ public static class BomTools
         var houses = db.HouseParts.ToList();
         var parts = db.Parts.ToList();
         var byParent = new Dictionary<int, List<BomItem>>();
-        int n = 0; var missing = 0;
+        int n = 0; var missing = 0; var invalid = 0;
         foreach (var r in rows.Skip(1))
         {
             string Get(int i) => i >= 0 && i < r.Count ? r[i].Trim() : "";
@@ -102,9 +138,18 @@ public static class BomTools
             var comP = parts.FirstOrDefault(p => string.Equals(p.PartNumber, Get(cCom), StringComparison.OrdinalIgnoreCase));
             var comH = comP == null ? houses.FirstOrDefault(h => string.Equals(h.PartNumber, Get(cCom), StringComparison.OrdinalIgnoreCase)) : null;
             if (par == null || (comP == null && comH == null)) { missing++; continue; }
-            decimal.TryParse(Get(cQty), out var q); decimal.TryParse(Get(cScrap), out var sc);
+            if (comH != null && WouldCreateCycle(db, par.Id, comH.Id)) { invalid++; continue; }
+            var qtyText = Get(cQty);
+            decimal q = 1m;
+            if (!string.IsNullOrEmpty(qtyText))
+            {
+                if (!decimal.TryParse(qtyText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out q) || q <= 0)
+                { invalid++; continue; }
+            }
+            decimal.TryParse(Get(cScrap), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var sc);
+            if (sc < 0) sc = 0;
             if (!byParent.TryGetValue(par.Id, out var list)) byParent[par.Id] = list = new();
-            list.Add(new BomItem { HousePartId = par.Id, ComponentPartId = comP?.Id, ComponentHousePartId = comH?.Id, Quantity = q == 0 ? 1 : q, ScrapPct = sc, Reference = Get(cRef) });
+            list.Add(new BomItem { HousePartId = par.Id, ComponentPartId = comP?.Id, ComponentHousePartId = comH?.Id, Quantity = q, ScrapPct = sc, Reference = Get(cRef) });
             n++;
         }
         foreach (var (pid, list) in byParent)
@@ -113,7 +158,10 @@ public static class BomTools
             db.BomItems.AddRange(list);
         }
         db.SaveChanges();
-        return $"Imported {n} BOM line{(n == 1 ? "" : "s")}{(missing > 0 ? $"; {missing} skipped because a part number was not found" : "")}. Columns: parent, component, qty, scrap, reference.";
+        var details = new List<string>();
+        if (missing > 0) details.Add($"{missing} skipped (part number not found)");
+        if (invalid > 0) details.Add($"{invalid} skipped (invalid quantity or circular BOM)");
+        return $"Imported {n} BOM line{(n == 1 ? "" : "s")}{(details.Count > 0 ? "; " + string.Join(", ", details) : "")}. Columns: parent, component, qty, scrap, reference.";
     }
 
     /// <summary>Small pick-one dialog.</summary>

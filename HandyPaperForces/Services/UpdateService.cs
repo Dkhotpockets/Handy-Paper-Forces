@@ -223,7 +223,17 @@ public static class UpdateService
         var pid = Environment.ProcessId;
         var exeName = Path.GetFileName(exePath);
 
-        var stagingDir = Path.Combine(Path.GetTempPath(), "HandyPaperForces_Update_" + Guid.NewGuid().ToString("N"));
+        // Never run an elevated update script out of a user-writable temp folder (prevents TOCTOU privilege escalation).
+        if (!CanWrite(installDir))
+            throw new InvalidOperationException(
+                "Mettle Shop Manager is installed in a protected folder (" + installDir + "). " +
+                "For security, in-app updates do not elevate from a temporary folder. Please download and run the official Setup.exe from GitHub Releases.");
+
+        const long maxDownloadBytes = 250L * 1024 * 1024;
+        if (info.Size > maxDownloadBytes)
+            throw new InvalidOperationException("The update download exceeds the maximum expected size (250 MB).");
+
+        var stagingDir = Path.Combine(StateFolder, "staging-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stagingDir);
         var zipPath = Path.Combine(stagingDir, "update.zip");
         var extractDir = Path.Combine(stagingDir, "extracted");
@@ -233,9 +243,20 @@ public static class UpdateService
             http.DefaultRequestHeaders.UserAgent.ParseAdd("HandyPaperForces-Updater");
             using var resp = await http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead);
             resp.EnsureSuccessStatusCode();
+            if (resp.Content.Headers.ContentLength is long cl && cl > maxDownloadBytes)
+                throw new InvalidOperationException("The update download exceeds the maximum expected size (250 MB).");
             await using var src = await resp.Content.ReadAsStreamAsync();
             await using var dst = File.Create(zipPath);
-            await src.CopyToAsync(dst);
+            var buf = new byte[81920];
+            long total = 0;
+            int n;
+            while ((n = await src.ReadAsync(buf)) > 0)
+            {
+                total += n;
+                if (total > maxDownloadBytes)
+                    throw new InvalidOperationException("The update download exceeded the maximum allowed size (250 MB).");
+                await dst.WriteAsync(buf.AsMemory(0, n));
+            }
         }
 
         // 1. Genuine? (fingerprint and size published by GitHub for this exact release file)
@@ -245,7 +266,7 @@ public static class UpdateService
             throw new InvalidOperationException(bad + "\n\nNothing was installed; you're still on v" + CurrentVersion + ".");
         }
 
-        ZipFile.ExtractToDirectory(zipPath, extractDir); // refuses entries that would land outside the folder
+        DataMaintenanceService.ExtractZipSafely(zipPath, extractDir, maxEntries: 5000, maxTotalBytes: 600L * 1024 * 1024);
 
         // If the zip holds everything inside one top-level folder (e.g. "publish-win\"),
         // copy from inside that folder so the files land directly over the app.
@@ -259,10 +280,7 @@ public static class UpdateService
         if (VerifyProgram(newExe, info.Version) is string wrong)
             throw new InvalidOperationException(wrong + " Nothing was installed.");
 
-        // Installed somewhere that needs admin rights (e.g. Program Files)? Then the copy step
-        // runs elevated (Windows asks once), and the program is relaunched as the normal user.
-        var needsAdmin = !CanWrite(installDir);
-        var relaunch = needsAdmin ? $@"explorer.exe ""{exePath}""" : $@"start """" ""{exePath}""";
+        var relaunch = $@"start """" ""{exePath}""";
 
         var prevDir = PreviousVersionFolder;
         var okFile = StartedOkFile;
@@ -271,37 +289,44 @@ public static class UpdateService
         var psExe = exePath.Replace("'", "''");
 
         var batPath = Path.Combine(stagingDir, "apply_update.bat");
-        // Waits for *this* process (by id, so another open copy can't stall it forever) to exit.
-        // chcp 65001: the script is written as UTF-8, so folder names with accents still work.
-        // ping is used as the delay because timeout.exe fails when the window has no console input.
-        // Rollback stops only the copy running from this install folder (by its full path).
         var script = BuildScript(pid, prevDir, installDir, sourceDir, okFile, failFile, exeName, psExe, relaunch, info.Version);
         File.WriteAllText(batPath, script, new System.Text.UTF8Encoding(false));
 
-        try
+        Process.Start(new ProcessStartInfo
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = batPath,
-                UseShellExecute = true,
-                WindowStyle = ProcessWindowStyle.Hidden,
-                CreateNoWindow = true,
-                Verb = needsAdmin ? "runas" : "",
-            });
-        }
-        catch (System.ComponentModel.Win32Exception) when (needsAdmin)
-        {
-            throw new InvalidOperationException("The update needs administrator permission to install into " + installDir +
-                ". It wasn't given, so nothing was changed. Try again and choose Yes, or move the program to a folder you own (e.g. Documents).");
-        }
+            FileName = batPath,
+            UseShellExecute = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            CreateNoWindow = true,
+        });
 
         AppLifetime.Shutdown();
+    }
+
+    private static readonly char[] UnsafeBatchChars = { '%', '!', '&', '|', '<', '>', '^', '\r', '\n', '"' };
+
+    private static void RequireSafeBatchArg(string value, string name, bool allowQuotes = false)
+    {
+        var bad = allowQuotes ? new[] { '%', '!', '&', '|', '<', '>', '^', '\r', '\n' } : UnsafeBatchChars;
+        if (string.IsNullOrWhiteSpace(value) || value.IndexOfAny(bad) >= 0)
+            throw new InvalidOperationException($"Unsafe characters in update parameter ({name}). Please run the official Setup.exe instead.");
     }
 
     /// <summary>The helper script that swaps the files once this process has exited (see DownloadAndInstallAsync).</summary>
     public static string BuildScript(int pid, string prevDir, string installDir, string sourceDir, string okFile, string failFile,
         string exeName, string psExe, string relaunch, string version)
     {
+        if (pid <= 0) throw new ArgumentOutOfRangeException(nameof(pid));
+        RequireSafeBatchArg(prevDir, nameof(prevDir));
+        RequireSafeBatchArg(installDir, nameof(installDir));
+        RequireSafeBatchArg(sourceDir, nameof(sourceDir));
+        RequireSafeBatchArg(okFile, nameof(okFile));
+        RequireSafeBatchArg(failFile, nameof(failFile));
+        RequireSafeBatchArg(exeName, nameof(exeName));
+        RequireSafeBatchArg(psExe, nameof(psExe));
+        RequireSafeBatchArg(relaunch, nameof(relaunch), allowQuotes: true);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(version ?? "", @"^\d+\.\d+\.\d+$"))
+            throw new InvalidOperationException("Invalid update version string.");
         return $@"@echo off
 chcp 65001 > nul
 :wait

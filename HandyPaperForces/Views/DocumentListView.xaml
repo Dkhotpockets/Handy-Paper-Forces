@@ -9,7 +9,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" Text="{Binding Title}" FontSize="22" FontWeight="Bold"
-                   Foreground="{StaticResource DarkBrush}" Margin="0,0,0,12"/>
+                   Foreground="{DynamicResource DarkBrush}" Margin="0,0,0,12"/>
 
         <WrapPanel Grid.Row="1"  Margin="0,0,0,12">
             <Button Content="+ New" Command="{Binding NewCommand}"/>
@@ -18,12 +18,12 @@
             <Button Content="Convert to invoice" Command="{Binding ConvertCommand}"
                     Visibility="{Binding IsEstimates, Converter={StaticResource BoolToVisibility}}"/>
             <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="260" Margin="12,0,0,0" ToolTip="Search client, number, status, job, project"/>
-            <TextBlock Text="Search" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,8"/>
+            <TextBlock Text="Search" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="6,0,0,8"/>
         </WrapPanel>
 
         <DataGrid Grid.Row="2" ItemsSource="{Binding Documents}" SelectedItem="{Binding Selected}" MouseDoubleClick="Grid_MouseDoubleClick"
                   AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                  Background="{StaticResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+                  Background="{DynamicResource SurfaceBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Number" Binding="{Binding NumberLabel}" Width="0.6*"/>
                 <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=d}" Width="0.8*"/>

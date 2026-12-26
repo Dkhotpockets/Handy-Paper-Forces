@@ -54,7 +54,7 @@ public class Report1099ViewModel : ViewModelBase
             .Select(g => new Report1099Row
             {
                 VendorName = g.Key.VendorName,
-                TaxId = g.Key.VendorTaxId,
+                TaxId = Services.PiiProtection.Unprotect(g.Key.VendorTaxId),
                 TotalPaid = g.Sum(x => x.Amount)
             })
             .Where(r => r.TotalPaid >= Threshold)

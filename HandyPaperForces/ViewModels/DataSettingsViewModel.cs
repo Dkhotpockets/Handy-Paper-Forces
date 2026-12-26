@@ -168,7 +168,7 @@ public class DataSettingsViewModel : ViewModelBase
         {
             Title = "Export data",
             Filter = "Backup zip (*.zip)|*.zip",
-            FileName = $"HandyPaperForces-export-{DateTime.Now:yyyy-MM-dd}.zip"
+            FileName = $"MettleShopManager-export-{DateTime.Now:yyyy-MM-dd}.zip"
         };
         if (dlg.ShowDialog() != true) return;
 
@@ -272,6 +272,7 @@ public class DataSettingsViewModel : ViewModelBase
 
     private void OpenBackupsFolder()
     {
+        if (!CurrentSession.RequireAdmin("open the backups folder")) return;
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(BackupService.BackupsFolder) { UseShellExecute = true });
     }
 
@@ -292,6 +293,7 @@ public class DataSettingsViewModel : ViewModelBase
     public void LoadBackups()
     {
         Backups.Clear();
+        if (!CurrentSession.RequireAdmin("view backups", quiet: true)) { OnPropertyChanged(nameof(BackupsIsEmpty)); return; }
         foreach (var b in DataMaintenanceService.ListBackups().Take(30)) Backups.Add(b);
         OnPropertyChanged(nameof(BackupsIsEmpty));
     }
@@ -299,12 +301,13 @@ public class DataSettingsViewModel : ViewModelBase
     public void LoadTrash()
     {
         Trash.Clear();
+        if (!CurrentSession.RequireAdmin("view trash", quiet: true)) { OnPropertyChanged(nameof(TrashIsEmpty)); return; }
         try
         {
             using var db = new AppDbContext();
             foreach (var t in db.Trash.OrderByDescending(t => t.DeletedAt).ToList()) Trash.Add(t);
         }
-        catch { }
+        catch (Exception ex) { ErrorLog.Append(AppDbContext.DataFolder, "LoadTrash: " + ex.Message); }
         OnPropertyChanged(nameof(TrashIsEmpty));
     }
 

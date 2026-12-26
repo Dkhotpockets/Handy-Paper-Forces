@@ -34,12 +34,27 @@ public class JobHoursRow
 /// <summary>The old app's Time Clock: clock in against a job, add hours by hand, hours by job, last 7 days.</summary>
 public class TimeClockViewModel : ViewModelBase
 {
+    public bool CanManageAllEmployees => CurrentSession.IsAdmin || PageAccess.CanOpen("employees") || PageAccess.CanOpen("payrollruns");
+    public bool CanViewCosts => CurrentSession.IsAdmin || PageAccess.CanOpen("payrollruns");
+    private int? ScopedEmployeeId => CanManageAllEmployees ? null : CurrentSession.CurrentUser?.EmployeeId;
+
+    private HashSet<int> _openEmployeeIds = new();
+
     public ObservableCollection<Employee> Employees { get; } = new();
     private Employee? _selectedEmployee;
     public Employee? SelectedEmployee
     {
         get => _selectedEmployee;
-        set { Set(ref _selectedEmployee, value); OnPropertyChanged(nameof(SelectedEmployeeStatus)); }
+        set
+        {
+            if (Set(ref _selectedEmployee, value))
+            {
+                OnPropertyChanged(nameof(SelectedEmployeeStatus));
+                ClockInCommand?.RaiseCanExecuteChanged();
+                ClockOutCommand?.RaiseCanExecuteChanged();
+                AddManualCommand?.RaiseCanExecuteChanged();
+            }
+        }
     }
 
     public ObservableCollection<JobOption> Jobs { get; } = new();
@@ -51,16 +66,10 @@ public class TimeClockViewModel : ViewModelBase
     private string _manualHours = "";
     public string ManualHours { get => _manualHours; set => Set(ref _manualHours, value); }
 
+    private bool IsSelectedEmployeeClockedIn => SelectedEmployee != null && _openEmployeeIds.Contains(SelectedEmployee.Id);
+
     public string SelectedEmployeeStatus
-    {
-        get
-        {
-            if (SelectedEmployee == null) return "";
-            using var db = new AppDbContext();
-            var open = db.TimeClockEntries.Any(t => t.EmployeeId == SelectedEmployee.Id && t.ClockOut == null && t.ManualHours == null);
-            return open ? "Currently clocked in" : "Currently clocked out";
-        }
-    }
+        => SelectedEmployee == null ? "" : (IsSelectedEmployeeClockedIn ? "Currently clocked in" : "Currently clocked out");
 
     public ObservableCollection<TimeLogRow> Entries { get; } = new();
     public ObservableCollection<JobHoursRow> HoursByJob { get; } = new();
@@ -80,28 +89,32 @@ public class TimeClockViewModel : ViewModelBase
 
     public TimeClockViewModel()
     {
-        ClockInCommand = new RelayCommand(ClockIn, () => SelectedEmployee != null && SelectedEmployeeStatus != "Currently clocked in");
-        ClockOutCommand = new RelayCommand(ClockOut, () => SelectedEmployee != null && SelectedEmployeeStatus == "Currently clocked in");
+        ClockInCommand = new RelayCommand(ClockIn, () => SelectedEmployee != null && !IsSelectedEmployeeClockedIn);
+        ClockOutCommand = new RelayCommand(ClockOut, () => SelectedEmployee != null && IsSelectedEmployeeClockedIn);
         AddManualCommand = new RelayCommand(AddManual, () => SelectedEmployee != null);
         ClockOutSelectedCommand = new RelayCommand(() =>
         {
             if (Selected == null || !Selected.Entry.IsOpen) return;
+            if (ScopedEmployeeId is int selfId && Selected.Entry.EmployeeId != selfId) return;
             using var db = new AppDbContext();
             var t = db.TimeClockEntries.Find(Selected.Entry.Id);
             if (t != null) { t.ClockOut = DateTime.Now; db.SaveChanges(); }
             Reload();
-        }, () => Selected?.Entry.IsOpen == true);
-        EditCommand = new RelayCommand(Edit, () => Selected != null);
-        DeleteCommand = new RelayCommand(Delete, () => Selected != null);
+        }, () => Selected?.Entry.IsOpen == true && (ScopedEmployeeId == null || Selected?.Entry.EmployeeId == ScopedEmployeeId));
+        EditCommand = new RelayCommand(Edit, () => Selected != null && (ScopedEmployeeId == null || Selected?.Entry.EmployeeId == ScopedEmployeeId));
+        DeleteCommand = new RelayCommand(Delete, () => Selected != null && (ScopedEmployeeId == null || Selected?.Entry.EmployeeId == ScopedEmployeeId));
         Reload();
     }
 
     public void Reload()
     {
         var keepEmp = SelectedEmployee?.Id;
+        var scopedEmpId = ScopedEmployeeId;
         Employees.Clear(); Entries.Clear(); HoursByJob.Clear(); Jobs.Clear();
         using var db = new AppDbContext();
-        foreach (var e in db.Employees.Where(e => e.Active).OrderBy(e => e.Name).ToList()) Employees.Add(e);
+        var empQuery = db.Employees.Where(e => e.Active);
+        if (scopedEmpId is int onlyEmp) empQuery = empQuery.Where(e => e.Id == onlyEmp);
+        foreach (var e in empQuery.OrderBy(e => e.Name).ToList()) Employees.Add(e);
         _selectedEmployee = Employees.FirstOrDefault(e => e.Id == keepEmp) ?? Employees.FirstOrDefault();
         OnPropertyChanged(nameof(SelectedEmployee));
         foreach (var j in JobOption.Load(db)) Jobs.Add(j);
@@ -109,13 +122,18 @@ public class TimeClockViewModel : ViewModelBase
         if (_selectedJob != null) _selectedJob = Jobs.FirstOrDefault(j => j.WorkOrderId == _selectedJob.WorkOrderId && j.ProjectId == _selectedJob.ProjectId) ?? Jobs.First();
         OnPropertyChanged(nameof(SelectedJob));
 
-        var all = db.TimeClockEntries.Include(t => t.Employee).Include(t => t.Project)
-            .Include(t => t.WorkOrder).ThenInclude(w => w!.Client).Include(t => t.WorkOrder).ThenInclude(w => w!.Project).ToList();
-        var rates = LaborCostService.BuildRates(all, db.WorkOrders.ToList(), db.Companies.Find(1) ?? new Company());
-        decimal Rate(TimeClockEntry t) => rates.TryGetValue(t.Id, out var r) ? r : 0;
+        var allQuery = db.TimeClockEntries.Include(t => t.Employee).Include(t => t.Project)
+            .Include(t => t.WorkOrder).ThenInclude(w => w!.Client).Include(t => t.WorkOrder).ThenInclude(w => w!.Project).AsQueryable();
+        if (scopedEmpId is int onlyEmp2) allQuery = allQuery.Where(t => t.EmployeeId == onlyEmp2);
+        var all = allQuery.ToList();
+        _openEmployeeIds = all.Where(t => t.ClockOut == null && t.ManualHours == null).Select(t => t.EmployeeId).ToHashSet();
+
+        var showCost = CanViewCosts;
+        var rates = showCost ? LaborCostService.BuildRates(all, db.WorkOrders.ToList(), db.Companies.Find(1) ?? new Company()) : new Dictionary<int, decimal>();
+        decimal Rate(TimeClockEntry t) => showCost && rates.TryGetValue(t.Id, out var r) ? r : 0;
 
         foreach (var t in all.OrderByDescending(t => t.ClockIn).Take(300))
-            Entries.Add(new TimeLogRow { Entry = t, Job = LaborCostService.JobLabel(t), Cost = Math.Round(t.Hours * Rate(t), 2, System.MidpointRounding.AwayFromZero) });
+            Entries.Add(new TimeLogRow { Entry = t, Job = LaborCostService.JobLabel(t), Cost = showCost ? Math.Round(t.Hours * Rate(t), 2, System.MidpointRounding.AwayFromZero) : 0m });
 
         var year = DateTime.Today.Year;
         foreach (var g in all.Where(t => t.Hours > 0 && t.ClockIn.Year == year).GroupBy(t => LaborCostService.JobLabel(t))
@@ -126,7 +144,7 @@ public class TimeClockViewModel : ViewModelBase
                 Project = g.Select(t => t.Project?.Name ?? t.WorkOrder?.Project?.Name).FirstOrDefault(n => n != null) ?? "—",
                 People = g.Select(t => t.EmployeeId).Distinct().Count(),
                 Hours = Math.Round(g.Sum(t => t.Hours), 2, System.MidpointRounding.AwayFromZero),
-                Cost = Math.Round(g.Sum(t => t.Hours * Rate(t)), 2, System.MidpointRounding.AwayFromZero),
+                Cost = showCost ? Math.Round(g.Sum(t => t.Hours * Rate(t)), 2, System.MidpointRounding.AwayFromZero) : 0m,
             });
 
         var since = DateTime.Today.AddDays(-6);
@@ -135,6 +153,9 @@ public class TimeClockViewModel : ViewModelBase
             .Select(g => (g.Key, Math.Round(g.Sum(t => t.Hours), 2, System.MidpointRounding.AwayFromZero))).OrderByDescending(x => x.Item2).ToList();
 
         OnPropertyChanged(nameof(SelectedEmployeeStatus));
+        ClockInCommand.RaiseCanExecuteChanged();
+        ClockOutCommand.RaiseCanExecuteChanged();
+        AddManualCommand.RaiseCanExecuteChanged();
         Reloaded?.Invoke();
     }
 
@@ -177,10 +198,16 @@ public class TimeClockViewModel : ViewModelBase
             MessageBox.Show("Pick an employee and enter the hours.", "Add hours", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        if (ScopedEmployeeId is int selfId && SelectedEmployee.Id != selfId) return;
         using var db = new AppDbContext();
+        var start = ManualDate.Date.AddHours(8);
+        var problems = TimeClockCheck.Problems(db, SelectedEmployee.Id, start, start.AddHours((double)h), h);
+        if (problems.Count > 0 && MessageBox.Show(string.Join("\n\n", problems) + "\n\nSave anyway?", "Check time entry",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
         db.TimeClockEntries.Add(new TimeClockEntry
         {
-            EmployeeId = SelectedEmployee.Id, ClockIn = ManualDate.Date.AddHours(8), ClockOut = ManualDate.Date.AddHours(8),
+            EmployeeId = SelectedEmployee.Id, ClockIn = start, ClockOut = start,
             ManualHours = h, WorkOrderId = SelectedJob?.WorkOrderId, ProjectId = SelectedJob?.ProjectId,
         });
         db.SaveChanges();
@@ -191,13 +218,15 @@ public class TimeClockViewModel : ViewModelBase
     private void Edit()
     {
         if (Selected == null) return;
-        var win = new TimeClockEntryEditWindow(Selected.Entry.Id);
+        if (ScopedEmployeeId is int selfId && Selected.Entry.EmployeeId != selfId) return;
+        var win = new TimeClockEntryEditWindow(Selected.Entry.Id) { Owner = Application.Current?.MainWindow };
         if (win.ShowDialog() == true) Reload();
     }
 
     private void Delete()
     {
         if (Selected == null) return;
+        if (ScopedEmployeeId is int selfId && Selected.Entry.EmployeeId != selfId) return;
         if (MessageBox.Show("Delete this time entry?", "Delete entry", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         using var db = new AppDbContext();
         var entity = db.TimeClockEntries.Find(Selected.Entry.Id);

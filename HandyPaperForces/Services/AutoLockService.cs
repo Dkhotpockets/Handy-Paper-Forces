@@ -42,16 +42,19 @@ public static class AutoLockService
         var main = Application.Current.MainWindow;
         if (main == null || _locked) return;
         _locked = true;
-        // Open editor windows are NOT closed (that silently threw away unsaved work): their
-        // contents are blanked while locked and come back after the same person signs in.
-        var hidden = new System.Collections.Generic.List<(Window Win, UIElement Content, Visibility Was)>();
+        // Revoke any remembered session token so restarting the app cannot bypass the lock screen.
+        ViewModels.LoginViewModel.RevokeCurrentRememberedSession();
+
+        // Hide entire windows (not just their Content) so taskbar previews and window titles don't leak sensitive names.
+        var hidden = new System.Collections.Generic.List<Window>();
+        bool shuttingDown = false;
         try
         {
             foreach (Window w in Application.Current.Windows)
-                if (w.IsVisible && w.Content is UIElement c)
+                if (w.IsVisible)
                 {
-                    hidden.Add((w, c, c.Visibility));
-                    c.Visibility = Visibility.Hidden;
+                    hidden.Add(w);
+                    w.Hide();
                 }
 
             var previousUserId = CurrentSession.CurrentUser?.Id;
@@ -59,6 +62,8 @@ public static class AutoLockService
             var login = new Views.LoginWindow { Title = "Mettle Shop Manager - Locked", Topmost = true };
             if (login.ShowDialog() != true || login.LoggedInUser == null)
             {
+                shuttingDown = true;
+                foreach (var w in hidden) UnsavedChangesGuard.ForceBypass(w);
                 Application.Current.Shutdown();
                 return;
             }
@@ -68,21 +73,27 @@ public static class AutoLockService
 
             if (login.LoggedInUser.Id != previousUserId)
             {
-                // Different person signed in: close what the previous user had open and
-                // rebuild the main window for the new user.
-                foreach (Window w in Application.Current.Windows)
-                    if (w != main && w.IsVisible) { try { w.Close(); } catch { } }
+                // Different person signed in: force-close all previous user's windows (including dirty ones)
+                // so no sensitive Admin editor can remain open under a lower-privileged session.
+                foreach (var w in hidden) UnsavedChangesGuard.ForceBypass(w);
+                SessionPresence.Stop();
+                SessionPresence.Start(AppDbContext.CurrentUserName);
+                foreach (var w in hidden)
+                    if (w != main) { try { w.Close(); } catch { } }
                 var next = new MainWindow();
                 Application.Current.MainWindow = next;
                 next.Show();
-                main.Close();
+                try { main.Close(); } catch { }
                 hidden.Clear();
             }
         }
         finally
         {
-            foreach (var (w, c, was) in hidden)
-                try { c.Visibility = was; } catch { }
+            if (!shuttingDown)
+            {
+                foreach (var w in hidden)
+                    try { w.Show(); } catch { }
+            }
             _locked = false;
             _lastActivity = DateTime.Now;
         }

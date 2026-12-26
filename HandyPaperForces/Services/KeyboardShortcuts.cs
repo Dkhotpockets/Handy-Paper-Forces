@@ -35,7 +35,8 @@ public static class KeyboardShortcuts
         {
             // Commit the text box being typed in first, so its value is saved.
             if (Keyboard.FocusedElement is TextBox tb) tb.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
-            var save = Find<Button>(w).FirstOrDefault(b => b.IsVisible && b.IsEnabled && b.Content is string s && (s == "Save" || s == "Save sheet"));
+            var save = Find<Button>(w).FirstOrDefault(b => b.IsVisible && b.IsEnabled && b.Content is string s &&
+                (s.Trim().Equals("Save", System.StringComparison.OrdinalIgnoreCase) || s.Trim().StartsWith("Save ", System.StringComparison.OrdinalIgnoreCase)));
             if (save != null)
             {
                 save.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));

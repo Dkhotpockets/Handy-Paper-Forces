@@ -19,6 +19,15 @@ public class ReminderEmailViewModel : ViewModelBase
         string dueText = row.Due.HasValue ? row.Due.Value.ToString("MM/dd/yyyy") : "on receipt";
         string overdueText = row.DaysOverdue > 0 ? $" It is now {row.DaysOverdue} day(s) past due." : "";
 
+        string companyName = "Mettle Shop Manager";
+        try
+        {
+            using var db = new HandyPaperForces.Data.AppDbContext();
+            var n = db.Companies.Find(1)?.Name;
+            if (!string.IsNullOrWhiteSpace(n)) companyName = n.Trim();
+        }
+        catch { }
+
         Body =
 $@"Hi {row.CustomerName},
 
@@ -27,6 +36,6 @@ This is a friendly reminder that Invoice {row.Number} for {row.Balance:C} was du
 Please let us know if you have any questions, or if a payment is already on its way.
 
 Thank you,
-Handy Force LLC";
+{companyName}";
     }
 }

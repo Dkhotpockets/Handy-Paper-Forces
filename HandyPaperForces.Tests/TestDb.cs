@@ -50,7 +50,7 @@ public abstract class TestDb : IDisposable
     }
 
     protected static Document AddDoc(DocType type, int number, string customer = "Acme", decimal rate = 100, decimal qty = 1,
-        DateTime? date = null, DateTime? due = null, int? clientId = null, int? projectId = null, string status = "Draft", decimal taxRate = 0,
+        DateTime? date = null, DateTime? due = null, int? clientId = null, int? projectId = null, string status = "Sent", decimal taxRate = 0,
         params decimal[] payments)
     {
         using var db = Db();

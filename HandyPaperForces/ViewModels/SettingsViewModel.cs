@@ -83,8 +83,6 @@ public class SettingsViewModel : ViewModelBase
     // ---------------- Shop hours ----------------
     private string _shopHours = "";
     public string ShopHours { get => _shopHours; set => Set(ref _shopHours, value); }
-    private bool _shopHoursEnabled;
-    public bool ShopHoursEnabled { get => _shopHoursEnabled; set => Set(ref _shopHoursEnabled, value); }
     private string _shopOpen = "07:00";
     public string ShopOpen { get => _shopOpen; set => Set(ref _shopOpen, value); }
     private string _shopClose = "15:30";
@@ -209,7 +207,6 @@ public class SettingsViewModel : ViewModelBase
         PayLinkEnabled = company.PayLinkEnabled;
         PayLinkUrl = company.PayLinkUrl;
         ShopHours = company.ShopHours;
-        ShopHoursEnabled = company.ShopHoursEnabled;
         ShopOpen = string.IsNullOrWhiteSpace(company.ShopOpen) ? "07:00" : company.ShopOpen;
         ShopClose = string.IsNullOrWhiteSpace(company.ShopClose) ? "15:30" : company.ShopClose;
         var days = ShopCalendar.ParseDays(company.WorkingDays);
@@ -293,6 +290,17 @@ public class SettingsViewModel : ViewModelBase
         }
         if (DayExceptions.GroupBy(x => x.Date.Date).FirstOrDefault(g => g.Count() > 1) is { } dup)
             return $"Days off and short days: {dup.Key:MM/dd/yyyy} is listed more than once.";
+        if (!string.IsNullOrWhiteSpace(PayLinkUrl))
+        {
+            if (!Uri.TryCreate(PayLinkUrl.Trim(), UriKind.Absolute, out var pu) || pu.Scheme != Uri.UriSchemeHttps)
+                return "Payment link URL must start with https://";
+        }
+        if (!string.IsNullOrWhiteSpace(Website))
+        {
+            var web = Website.Trim();
+            if (web.Contains("://") && (!Uri.TryCreate(web, UriKind.Absolute, out var wu) || (wu.Scheme != Uri.UriSchemeHttps && wu.Scheme != Uri.UriSchemeHttp)))
+                return "Website must use http:// or https://";
+        }
 
         using var db = new AppDbContext();
         var company = db.Companies.Find(_id) ?? new Company { Id = _id };
@@ -374,6 +382,7 @@ public class SettingsViewModel : ViewModelBase
 
     private async System.Threading.Tasks.Task InstallUpdateAsync()
     {
+        if (!CurrentSession.RequireAdmin("install program updates")) return;
         if (_pendingUpdate == null) return;
         IsCheckingForUpdate = true;
         UpdateStatusText = $"Downloading version {_pendingUpdate.Version}... the app will restart when it's done.";
@@ -400,8 +409,6 @@ public class SettingsViewModel : ViewModelBase
         HasRecoveryKey = true;
         NewRecoveryKey = key;
     }
-
-    public static string NormalizeRecoveryKey(string key) => RecoveryService.Normalize(key);
 
     private void SavePriceList()
     {
@@ -448,6 +455,6 @@ public class SettingsViewModel : ViewModelBase
             foreach (var a in db.ActivityLog.OrderByDescending(a => a.Id).Take(200).ToList())
                 Activity.Add(a);
         }
-        catch { /* best-effort */ }
+        catch (Exception ex) { ErrorLog.Append(AppDbContext.DataFolder, "LoadActivity: " + ex.Message); }
     }
 }

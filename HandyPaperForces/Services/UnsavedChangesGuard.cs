@@ -40,6 +40,14 @@ public static class UnsavedChangesGuard
     /// <summary>Lets a window close without asking (e.g. after it saved itself).</summary>
     public static void MarkSaved(Window w) => States.GetOrCreateValue(w).Dirty = false;
 
+    /// <summary>Forces a window to close without prompting (used when signing out or switching users at auto-lock).</summary>
+    public static void ForceBypass(Window w)
+    {
+        var st = States.GetOrCreateValue(w);
+        st.Dirty = false;
+        st.Bypass = true;
+    }
+
     private static bool IsEditor(Window w) => w is not MainWindow && w.GetType().Name != "LoginWindow" &&
         KeyboardShortcuts.Find<Button>(w).Any(b => b.Content is string s && s.Trim().StartsWith("Save", StringComparison.OrdinalIgnoreCase));
 

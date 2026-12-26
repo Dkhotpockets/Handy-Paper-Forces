@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Expense" Height="760" Width="520" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BgBrush}">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
@@ -64,7 +64,7 @@
             </ComboBox>
             <StackPanel Visibility="{Binding ShowBillingOptions, Converter={StaticResource BoolToVisibility}}">
                 <CheckBox Content="Add 20% markup (uncheck to bill the customer at cost)" IsChecked="{Binding Markup}" Margin="0,4,0,4"/>
-                <TextBlock Text="{Binding BillingPreview}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,0,0,4"/>
+                <TextBlock Text="{Binding BillingPreview}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,4"/>
             </StackPanel>
             <CheckBox Content="Include this receipt image when the linked invoice is printed or saved as PDF" IsChecked="{Binding AttachReceiptToInvoice}" Margin="0,4,0,4"/>
 
@@ -73,15 +73,15 @@
                 <Label Content="Client"/>
                 <ComboBox ItemsSource="{Binding Clients}" SelectedItem="{Binding SelectedClient}" DisplayMemberPath="Name"/>
             </StackPanel>
-            <TextBlock Text="{Binding BilledStatusText}" Foreground="{StaticResource AccentBrush}" Margin="0,4,0,8" FontSize="12"/>
+            <TextBlock Text="{Binding BilledStatusText}" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,8" FontSize="12"/>
 
             <Label Content="Notes"/>
             <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Height="60" TextWrapping="Wrap" AcceptsReturn="True"/>
 
-            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,12"/>
+            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,12"/>
 
             <TextBlock Text="Receipt photo" FontWeight="Bold" Margin="0,0,0,6"/>
-            <TextBlock Text="Save this expense once before attaching a receipt." FontStyle="Italic" Foreground="{StaticResource MutedBrush}"
+            <TextBlock Text="Save this expense once before attaching a receipt." FontStyle="Italic" Foreground="{DynamicResource MutedBrush}"
                        Visibility="{Binding IsSaved, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"/>
             <WrapPanel >
                 <Button Content="Attach receipt" Command="{Binding AttachReceiptCommand}" Style="{StaticResource AccentButton}"/>

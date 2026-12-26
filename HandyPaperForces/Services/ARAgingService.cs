@@ -25,7 +25,7 @@ public static class ARAgingService
         using var db = new AppDbContext();
         var open = db.Documents.Include(d => d.Items).Include(d => d.Payments)
             .Where(d => d.Type == DocType.Invoice).AsEnumerable()
-            .Where(d => d.Balance > 0).OrderBy(d => d.EffectiveDue).ToList();
+            .Where(d => FinanceData.IsReceivable(d) && d.Balance > 0).OrderBy(d => d.EffectiveDue).ToList();
         var rows = open.Select(d =>
         {
             var days = (int)(today.Date - d.EffectiveDue.Date).TotalDays;
